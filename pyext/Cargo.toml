@@ -1,0 +1,21 @@
+[package]
+name = "dominion_env"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "dominion_env"
+crate-type = ["cdylib"]
+
+[dependencies]
+dominion = { path = ".." }
+pyo3 = { version = "0.24", features = ["extension-module"] }
+numpy = "0.24"
+rayon = "1.10"
+rand_chacha = "0.3"
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

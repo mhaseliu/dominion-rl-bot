@@ -1,0 +1,4897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dominion 2E — N-Player Client</title>
+<style>
+  :root {
+    --bg-top: #0c1118;
+    --felt-hi: #213038;
+    --felt-lo: #121a20;
+    --panel: #161d26;
+    --panel2: #1f2937;
+    --border: #334155;
+    --text: #e8eef5;
+    --muted: #94a3b8;
+    --gold: #eab308;
+    --legal: #22c55e;
+    --chosen: #38bdf8;
+    --red-badge: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg-top);
+    color: var(--text);
+    font-size: 12.5px;
+  }
+
+  /* Top Navigation & Controls Bar */
+  .topbar {
+    min-height: 44px;
+    background: #0a0f15;
+    border-bottom: 1px solid #263244;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.8px;
+    color: #f3e0b5;
+    white-space: nowrap;
+  }
+  .mode-tabs {
+    display: inline-flex;
+    background: #141c26;
+    border: 1px solid #2b384c;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .tab-btn.active {
+    background: #d9a441;
+    color: #111827;
+  }
+  .ctrl-strip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .ctrl-strip label {
+    color: var(--muted);
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  select, input[type="number"], input[type="text"], input[type="file"], button {
+    background: #1c2635;
+    color: var(--text);
+    border: 1px solid #34445c;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+  }
+  button { cursor: pointer; font-weight: 600; transition: border-color 0.1s ease, filter 0.1s ease; }
+  button:hover:not(:disabled) { border-color: #eab308; filter: brightness(1.06); }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  button.btn-gold {
+    background: linear-gradient(180deg, #eab308, #b45309);
+    color: #111827;
+    border-color: #fde047;
+    font-weight: 800;
+    padding: 5px 12px;
+  }
+  button.btn-blue {
+    background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+    color: #fff;
+    border-color: #93c5fd;
+    font-weight: 700;
+    padding: 6px 13px;
+    font-size: 12px;
+  }
+  button.btn-green {
+    background: linear-gradient(180deg, #22c55e, #15803d);
+    color: #052e16;
+    border-color: #86efac;
+    font-weight: 800;
+    padding: 6px 13px;
+    font-size: 12px;
+  }
+  button.btn-red {
+    background: linear-gradient(180deg, #ef4444, #b91c1c);
+    color: #fff;
+    border-color: #fca5a5;
+    font-weight: 700;
+    padding: 6px 13px;
+    font-size: 12px;
+  }
+  button.btn-danger {
+    background: #3f1d24;
+    border-color: #7f1d1d;
+    color: #fecaca;
+  }
+  button.btn-danger:hover:not(:disabled) {
+    border-color: #f87171;
+    background: #5b1d27;
+  }
+  .hidden { display: none !important; }
+
+  /* Replay Scrubber Sub-Bar */
+  .replay-bar {
+    height: 36px;
+    background: #111822;
+    border-bottom: 1px solid #263244;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    flex-shrink: 0;
+  }
+  .replay-bar input[type="range"] { flex: 1; accent-color: #eab308; }
+
+  /* Full-Viewport Tabletop Shell */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  .tabletop {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 295px;
+    background: radial-gradient(ellipse at 42% 38%, var(--felt-hi) 0%, var(--felt-lo) 75%);
+  }
+  @media (max-width: 1180px) {
+    .tabletop { grid-template-columns: 1fr 248px; }
+  }
+  @media (max-width: 880px) {
+    html, body { overflow: auto; }
+    .app-shell { height: auto; min-height: 100vh; }
+    .tabletop { grid-template-columns: 1fr; }
+  }
+
+  /* Left/Center Play Mat */
+  .board-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 8px 12px 10px;
+    gap: 7px;
+  }
+
+  /* Opponent Bar (Supports 1–3 opponents cleanly in clockwise turn order) */
+  .opp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .opp-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(11, 17, 25, 0.74);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 7px;
+    padding: 5px 10px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .opp-strip.active-turn {
+    border-color: #eab308;
+    box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.35);
+    background: rgba(24, 28, 36, 0.88);
+  }
+  .opp-strip.turn-owner:not(.active-turn) {
+    border-color: rgba(56, 189, 248, 0.55);
+  }
+  .player-ident {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    min-width: 0;
+  }
+  .player-name-lbl {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 145px;
+  }
+  .seat-tag {
+    font-size: 9.5px;
+    text-transform: uppercase;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #273449;
+    color: #cbd5e1;
+    letter-spacing: 0.4px;
+    flex-shrink: 0;
+  }
+  .bot-tag {
+    font-size: 9px;
+    text-transform: uppercase;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #312e81;
+    color: #c7d2fe;
+    letter-spacing: 0.4px;
+    flex-shrink: 0;
+  }
+  .turn-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .vp-shield {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: linear-gradient(180deg, #166534, #14532d);
+    border: 1.5px solid #4ade80;
+    color: #dcfce7;
+    padding: 1.5px 7px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 11.5px;
+    flex-shrink: 0;
+  }
+  .opp-zones {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: #cbd5e1;
+    flex-wrap: wrap;
+  }
+  .mini-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+  .mini-stat b { color: #f8e187; }
+
+  /* SUPPLY AREA: Classic Dominion Online Split (Base 2x4 on Left, Kingdom 5x2 on Right) */
+  .supply-area {
+    display: grid;
+    grid-template-columns: 270px 1fr;
+    gap: 12px;
+    align-items: stretch;
+    flex-shrink: 0;
+  }
+  @media (max-width: 1240px) {
+    .supply-area { grid-template-columns: 235px 1fr; gap: 8px; }
+  }
+  .base-supply {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(4, 53px);
+    gap: 6px;
+  }
+  .kingdom-supply {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 112px);
+    gap: 7px;
+  }
+
+  /* Card Type Palettes */
+  .pal-Action {
+    background: linear-gradient(160deg, #ece6da 0%, #c6beae 100%);
+    border-color: #8f8675;
+    color: #111827;
+  }
+  .pal-Action-Reaction {
+    background: linear-gradient(160deg, #a7cdfa 0%, #578ad4 100%);
+    border-color: #2f62ad;
+    color: #0f172a;
+  }
+  .pal-Action-Attack {
+    background: linear-gradient(160deg, #f0d7cf 0%, #c98e82 100%);
+    border-color: #99463c;
+    color: #1c1010;
+  }
+  .pal-Treasure {
+    background: linear-gradient(160deg, #f9e48e 0%, #d19621 100%);
+    border-color: #a6710e;
+    color: #1c1917;
+  }
+  .pal-Victory {
+    background: linear-gradient(160deg, #a8e4a0 0%, #4b9c54 100%);
+    border-color: #2c7136;
+    color: #0f172a;
+  }
+  .pal-Curse {
+    background: linear-gradient(160deg, #d1a3ea 0%, #8344a8 100%);
+    border-color: #5e2782;
+    color: #0f172a;
+  }
+
+  /* Supply Tiles */
+  .sup-tile {
+    position: relative;
+    border-radius: 6px;
+    border: 2px solid #52525b;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    padding: 3px 4px;
+    user-select: none;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+    transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.1s ease;
+  }
+  .sup-tile.base-tile {
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 5px;
+    gap: 5px;
+  }
+  .sup-tile.empty {
+    opacity: 0.32;
+    filter: grayscale(0.8);
+  }
+  .sup-tile.legal {
+    border-color: #4ade80;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.55), 0 5px 14px rgba(0, 0, 0, 0.65);
+    cursor: pointer;
+  }
+  .sup-tile.legal:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 0 0 3px rgba(134, 239, 172, 0.9), 0 8px 18px rgba(0, 0, 0, 0.75);
+    z-index: 6;
+  }
+  .sup-tile.chosen {
+    border-color: var(--chosen);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.75);
+  }
+
+  .sup-count {
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #dc2626, #991b1b);
+    color: #fff;
+    border: 1.5px solid #fecaca;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+    z-index: 3;
+  }
+  .sup-count.zero {
+    background: #334155;
+    border-color: #64748b;
+    color: #94a3b8;
+  }
+
+  .coin-orb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #fef08a 0%, #eab308 55%, #a16207 100%);
+    border: 1.5px solid #5c2d06;
+    color: #1c1917;
+    font-weight: 900;
+    font-size: 10.5px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    flex-shrink: 0;
+  }
+  .sup-tile .coin-orb.pinned {
+    position: absolute;
+    bottom: -5px;
+    left: -5px;
+    z-index: 3;
+  }
+  .sup-owned-tag {
+    position: absolute;
+    bottom: 2px;
+    right: 4px;
+    background: rgba(15, 23, 42, 0.8);
+    color: #e2e8f0;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 0px 4px;
+    border-radius: 3px;
+    z-index: 2;
+  }
+  .sup-type-pip {
+    position: absolute;
+    top: -5px;
+    right: -4px;
+    font-size: 8.5px;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    z-index: 3;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.6);
+  }
+  .pip-attack { background: #991b1b; color: #fee2e2; border: 1px solid #fca5a5; }
+  .pip-reaction { background: #1d4ed8; color: #dbeafe; border: 1px solid #93c5fd; }
+
+  .base-thumb {
+    width: 38px;
+    height: 36px;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.35);
+    flex-shrink: 0;
+    margin-left: 8px;
+  }
+  .base-thumb svg { width: 100%; height: 100%; display: block; }
+  .base-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-right: 2px;
+  }
+  .base-name {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 11.5px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .base-sub {
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0.85;
+  }
+
+  .k-name {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(0, 0, 0, 0.22);
+    border-radius: 3px;
+    text-align: center;
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 1px 4px 1px 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .k-art {
+    flex: 1;
+    min-height: 0;
+    margin: 3px 0 2px;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, 0.35);
+    background: #1a2232;
+  }
+  .k-art svg { width: 100%; height: 100%; display: block; }
+  .k-text {
+    background: rgba(255, 255, 255, 0.82);
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    text-align: center;
+    padding: 1.5px 4px 1.5px 14px;
+    color: #1e293b;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .trash-tile {
+    position: relative;
+    border-radius: 6px;
+    border: 2px dashed #64748b;
+    background: rgba(15, 23, 42, 0.65);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    color: #cbd5e1;
+  }
+  .trash-tile .trash-cnt {
+    font-family: Georgia, serif;
+    font-size: 16px;
+    font-weight: 800;
+    color: #f87171;
+    min-width: 24px;
+    text-align: center;
+  }
+  .trash-tile .trash-lbl { font-size: 10.5px; line-height: 1.2; }
+
+  /* Center Play Area Mat */
+  .play-mat {
+    flex: 1;
+    min-height: 100px;
+    background: rgba(8, 13, 18, 0.4);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 8px;
+    padding: 7px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: auto;
+  }
+  .mat-header {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #94a3b8;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mat-cards {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 6px 4px 4px;
+  }
+  .pending-tray {
+    background: rgba(69, 26, 3, 0.88);
+    border: 1.5px solid #f59e0b;
+    border-radius: 8px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+  }
+  .pending-tray.reaction {
+    background: rgba(23, 37, 84, 0.9);
+    border-color: #60a5fa;
+  }
+  .pending-tray-title {
+    color: #fde68a;
+    font-weight: 800;
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  .pending-tray.reaction .pending-tray-title { color: #bfdbfe; }
+  .focal-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .focal-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .focal-tag {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #eab308;
+    color: #111827;
+  }
+  .focal-tag.secondary {
+    background: #334155;
+    color: #cbd5e1;
+  }
+
+  /* Standings Card on Game Over */
+  .standings-card {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1.5px solid #eab308;
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .standings-title {
+    font-family: Georgia, serif;
+    font-size: 14px;
+    font-weight: 800;
+    color: #fde047;
+  }
+  .standings-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: rgba(30, 41, 59, 0.65);
+    font-size: 12px;
+  }
+  .standings-row.winner {
+    background: rgba(22, 101, 52, 0.45);
+    border: 1px solid #4ade80;
+  }
+
+  /* Resource & Prompt Strip */
+  .prompt-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(11, 17, 25, 0.88);
+    border: 1px solid #334155;
+    border-radius: 7px;
+    padding: 6px 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .prompt-bar.your-turn {
+    border-color: #22c55e;
+    box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.35), inset 0 0 18px rgba(34, 197, 94, 0.08);
+  }
+  .prompt-bar.opp-turn {
+    border-color: #475569;
+    background: rgba(11, 17, 25, 0.72);
+  }
+  .resources {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .res-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: #1e293b;
+    border: 1px solid #475569;
+    font-weight: 700;
+    font-size: 12px;
+  }
+  .res-badge.coins { border-color: #ca8a04; color: #fde047; }
+  .res-badge.actions { border-color: #60a5fa; color: #bfdbfe; }
+  .res-badge.buys { border-color: #4ade80; color: #bbf7d0; }
+  .prompt-msg {
+    font-weight: 700;
+    font-size: 12.5px;
+    color: #f8fafc;
+  }
+  .prompt-msg.pending { color: #fde68a; }
+  .prompt-msg.over { color: #86efac; }
+  .prompt-btns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  /* Bottom Player Area */
+  .player-dock {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 4px 6px 2px;
+    flex-shrink: 0;
+    min-height: 148px;
+  }
+  .pile-cluster {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .hand-fan {
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 9px;
+    overflow-x: auto;
+    padding: 14px 8px 2px;
+    min-height: 146px;
+  }
+
+  /* Portrait Hand / Play-Area Cards */
+  .p-card {
+    position: relative;
+    width: 100px;
+    height: 134px;
+    border-radius: 7px;
+    border: 2px solid #52525b;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+    flex-shrink: 0;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  }
+  .p-card.stacked {
+    box-shadow: 3px 3px 0 -1px rgba(255,255,255,0.45), 4px 4px 0 0 rgba(15,23,42,0.85), 0 6px 12px rgba(0, 0, 0, 0.6);
+  }
+  .p-card.mini {
+    width: 82px;
+    height: 106px;
+    padding: 3px;
+  }
+  .p-card.legal {
+    border-color: #4ade80;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.55), 0 6px 14px rgba(0, 0, 0, 0.65);
+    cursor: pointer;
+  }
+  .p-card.legal-gold {
+    border-color: #facc15;
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.6), 0 6px 14px rgba(0, 0, 0, 0.65);
+    cursor: pointer;
+  }
+  .p-card.legal:hover {
+    transform: translateY(-10px) scale(1.04);
+    box-shadow: 0 0 0 3px rgba(134, 239, 172, 0.9), 0 12px 22px rgba(0, 0, 0, 0.75);
+    z-index: 10;
+  }
+  .p-card.legal-gold:hover {
+    transform: translateY(-10px) scale(1.04);
+    box-shadow: 0 0 0 3px rgba(254, 240, 138, 0.95), 0 12px 22px rgba(0, 0, 0, 0.75);
+    z-index: 10;
+  }
+  .p-card.chosen {
+    border-color: var(--chosen);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.8);
+    transform: translateY(-6px);
+  }
+  .p-banner {
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    border-radius: 3px;
+    text-align: center;
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 10.5px;
+    padding: 1.5px 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Reserve right padding when stacked so the ×N badge never covers the card title */
+  .p-card.stacked .p-banner {
+    padding-right: 16px;
+    text-align: left;
+    padding-left: 5px;
+  }
+  .p-card.mini .p-banner { font-size: 9.5px; }
+  .p-art {
+    margin: 3px 0;
+    height: 48px;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, 0.35);
+    background: #1a2232;
+  }
+  .p-card.mini .p-art { height: 38px; margin: 2px 0; }
+  .p-art svg { width: 100%; height: 100%; display: block; }
+  .p-text {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 3px;
+    padding: 2px 3px;
+    font-size: 8.8px;
+    line-height: 1.15;
+    font-weight: 700;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #1e293b;
+  }
+  .p-card.mini .p-text { font-size: 7.8px; }
+  .p-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 2px;
+    font-size: 8.5px;
+    font-weight: 700;
+    opacity: 0.88;
+  }
+  .p-card.mini .coin-orb { width: 15px; height: 15px; font-size: 9px; }
+
+  .mult-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #1d4ed8;
+    color: #fff;
+    border: 1.5px solid #bfdbfe;
+    font-size: 10.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.65);
+    z-index: 4;
+  }
+  .pile-count-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    font-size: 10.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+  }
+
+  .deck-back {
+    width: 82px;
+    height: 106px;
+    border-radius: 7px;
+    background: linear-gradient(150deg, #1b3158 0%, #0d172a 100%);
+    border: 2px solid #a8864b;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    box-shadow: 3px 3px 0 -1px #172540, 4px 4px 0 0 #8a6d3b, 0 5px 10px rgba(0,0,0,0.6);
+  }
+  .deck-back-in {
+    flex: 1;
+    border: 1px dashed rgba(243, 224, 181, 0.45);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    text-align: center;
+  }
+  .deck-back .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.7px; color: #94a3b8; font-weight: 700; }
+  .deck-back .num { font-family: Georgia, serif; font-size: 22px; font-weight: 800; color: #f8e187; line-height: 1.1; }
+  .deck-back .sub { font-size: 9px; color: #7dd3fc; font-weight: 600; }
+
+  .self-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    padding: 6px 10px;
+    background: rgba(11, 17, 25, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 7px;
+    flex-shrink: 0;
+  }
+  .self-badge.active-turn { border-color: #eab308; }
+
+  /* RIGHT SIDEBAR: Card Inspector + Game Log + Public Owned Breakdown */
+  .sidebar {
+    background: #10161e;
+    border-left: 1px solid #283548;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .sb-head {
+    padding: 7px 10px;
+    background: #0b1017;
+    border-bottom: 1px solid #263244;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .card-inspector {
+    border-bottom: 1px solid #263244;
+    background: #0d141d;
+    padding: 8px 10px;
+    min-height: 76px;
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+  }
+  .ci-art {
+    width: 60px;
+    height: 44px;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid #475569;
+    flex-shrink: 0;
+    background: #1a2232;
+  }
+  .ci-art svg { width: 100%; height: 100%; display: block; }
+  .ci-body { flex: 1; min-width: 0; }
+  .ci-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: Georgia, serif;
+    font-weight: 700;
+    font-size: 12.5px;
+    color: #f8e187;
+  }
+  .ci-types { font-size: 10px; color: #94a3b8; font-weight: 600; margin-top: 1px; }
+  .ci-text { font-size: 11.2px; color: #e2e8f0; line-height: 1.35; margin-top: 3px; }
+
+  .log-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px 10px;
+    font-size: 11.8px;
+    line-height: 1.46;
+  }
+  .log-turn-hdr {
+    margin: 8px 0 3px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid #243042;
+    font-weight: 800;
+    font-size: 11.5px;
+    color: #f3e0b5;
+    font-family: Georgia, serif;
+  }
+  .log-turn-hdr:first-child { margin-top: 0; }
+  .log-entry {
+    padding: 1.5px 6px;
+    border-radius: 4px;
+    color: #cbd5e1;
+    cursor: default;
+  }
+  .log-entry.clickable { cursor: pointer; }
+  .log-entry.clickable:hover { background: #1e293b; }
+  .log-entry.active { background: #1e3a5f; color: #f0f9ff; font-weight: 700; }
+  .c-tag { font-weight: 700; padding: 0 2px; border-radius: 3px; }
+  .c-Treasure { color: #fde047; }
+  .c-Victory { color: #86efac; }
+  .c-Curse { color: #d8b4fe; }
+  .c-Action { color: #f1f5f9; }
+  .c-Attack { color: #fca5a5; }
+  .c-Reaction { color: #93c5fd; }
+
+  .sb-decks {
+    border-top: 1px solid #263244;
+    background: #0c121a;
+    padding: 8px 10px;
+    max-height: 175px;
+    overflow-y: auto;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .sb-decks h3 {
+    margin: 0 0 4px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #94a3b8;
+  }
+  .sb-deck-line { margin-bottom: 5px; line-height: 1.38; }
+  .sb-deck-line b { color: #e2e8f0; }
+
+  /* Room Status Badges */
+  .room-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #141e2e;
+    border: 1px solid #475569;
+    border-radius: 5px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .room-pill code {
+    color: #facc15;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    letter-spacing: 1.5px;
+  }
+  .conn-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #141c26;
+    border: 1px solid #334155;
+    font-size: 11px;
+    font-weight: 600;
+    color: #cbd5e1;
+  }
+  .conn-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    display: inline-block; flex-shrink: 0;
+  }
+  .conn-dot.online { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+  .conn-dot.waiting { background: #eab308; animation: pulseDot 1.4s ease-in-out infinite; }
+  .conn-dot.offline { background: #94a3b8; }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.82); }
+  }
+
+  /* Lobby & Waiting Room */
+  .lobby-wrap {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 18px 28px;
+    gap: 14px;
+    overflow-y: auto;
+  }
+  .lobby-header { text-align: center; max-width: 780px; }
+  .lobby-header h2 {
+    margin: 0 0 5px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 22px;
+    color: #f3e0b5;
+  }
+  .lobby-header p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .mp-error {
+    background: rgba(127, 29, 29, 0.75);
+    border: 1px solid #f87171;
+    color: #fecaca;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    max-width: 900px;
+    width: 100%;
+    text-align: center;
+  }
+  .mp-invite-banner {
+    background: rgba(30, 58, 95, 0.78);
+    border: 1px solid #38bdf8;
+    color: #e0f2fe;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    max-width: 900px;
+    width: 100%;
+    text-align: center;
+  }
+  .lobby-grid {
+    display: grid;
+    grid-template-columns: minmax(340px, 560px) minmax(250px, 310px);
+    gap: 16px;
+    width: 100%;
+    max-width: 900px;
+    align-items: start;
+  }
+  @media (max-width: 820px) {
+    .lobby-grid { grid-template-columns: 1fr; max-width: 520px; }
+  }
+  .lobby-card {
+    background: rgba(16, 22, 30, 0.93);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+  .lobby-card.highlight {
+    border-color: #eab308;
+    box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.35), 0 12px 30px rgba(0, 0, 0, 0.5);
+  }
+  .lobby-card h3 {
+    margin: 0;
+    font-family: Georgia, serif;
+    font-size: 16px;
+    color: #f8e187;
+  }
+  .quick-chips {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .chip-btn {
+    background: #141e2e;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .chip-btn.active {
+    background: #1e3a5f;
+    border-color: #38bdf8;
+    color: #f0f9ff;
+  }
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .field-group label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .field-group input, .field-group select {
+    width: 100%;
+    padding: 6px 9px;
+    font-size: 12.5px;
+    border-radius: 5px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    color: #f1f5f9;
+  }
+  .field-group input:focus, .field-group select:focus {
+    outline: none;
+    border-color: #eab308;
+  }
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .seat-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .seat-row {
+    display: grid;
+    grid-template-columns: 62px 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+  .seat-row-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    color: #cbd5e1;
+  }
+  .preset-preview {
+    font-size: 11px;
+    color: #cbd5e1;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid #263244;
+    border-radius: 6px;
+    padding: 7px 9px;
+    line-height: 1.45;
+  }
+  .custom-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 5px;
+    max-height: 185px;
+    overflow-y: auto;
+    padding: 6px;
+    background: #0b111a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+  }
+  .card-pick-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 4px 7px;
+    border-radius: 5px;
+    background: #162030;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+  .card-pick-chip.selected {
+    background: #1e3a5f;
+    border-color: #eab308;
+    color: #fef08a;
+  }
+  .card-pick-cost {
+    font-size: 10px;
+    font-weight: 800;
+    color: #facc15;
+  }
+  .code-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    font-weight: 800;
+    font-size: 15px !important;
+    text-align: center;
+  }
+
+  .waiting-card {
+    background: rgba(16, 22, 30, 0.94);
+    border: 1px solid #475569;
+    border-radius: 12px;
+    padding: 22px 26px;
+    max-width: 560px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 13px;
+    text-align: center;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  }
+  .waiting-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 7px;
+    color: #fde047;
+    background: #0b111a;
+    border: 1.5px solid #ca8a04;
+    border-radius: 8px;
+    padding: 9px 18px 9px 24px;
+    user-select: all;
+  }
+  .share-link-box {
+    width: 100%;
+    background: #0b111a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 7px 10px;
+    color: #93c5fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    word-break: break-all;
+    user-select: all;
+  }
+  .roster-list {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .roster-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #0f172a;
+    border: 1px solid #263244;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .waiting-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .waiting-tip {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.45;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid #263244;
+    border-radius: 6px;
+    padding: 8px 12px;
+    width: 100%;
+  }
+
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--muted);
+    padding: 32px;
+    text-align: center;
+  }
+  .empty-state h2 {
+    margin: 0;
+    font-family: Georgia, serif;
+    color: #f3e0b5;
+    font-size: 20px;
+  }
+
+  /* ========================================================================
+     Dominion Online Smooth Aesthetic, Micro-Animations & Card Flight Layer
+     ======================================================================== */
+  #card-flight-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    overflow: hidden;
+  }
+  .flight-card {
+    position: fixed;
+    left: 0;
+    top: 0;
+    margin: 0;
+    will-change: transform, opacity;
+    box-shadow: 0 18px 34px rgba(0, 0, 0, 0.72), 0 0 0 1.5px rgba(250, 204, 21, 0.45);
+    pointer-events: none;
+  }
+
+  /* Richer Dominion Online emerald-slate felt backdrop */
+  .tabletop {
+    background:
+      radial-gradient(ellipse at 44% 30%, rgba(36, 72, 78, 0.58) 0%, rgba(16, 29, 36, 0.92) 55%, #080e13 100%),
+      #0a1116;
+  }
+
+  /* Smooth easing everywhere */
+  .fg-board .sup-tile {
+    border-radius: 8px;
+    border-width: 2px;
+    padding: 3px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 170ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 150ms ease,
+                opacity 220ms ease,
+                filter 220ms ease;
+  }
+  .fg-board .sup-tile.legal {
+    border-color: #4ade80;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.52), 0 6px 16px rgba(0, 0, 0, 0.62);
+    animation: legalPulse 2.4s ease-in-out infinite;
+  }
+  .fg-board .sup-tile.legal:hover {
+    animation: none;
+    transform: translateY(-3px) scale(1.035);
+    box-shadow: 0 0 0 3px rgba(134, 239, 172, 0.95), 0 12px 24px rgba(0, 0, 0, 0.78);
+    z-index: 8;
+  }
+  .fg-board .sup-tile.legal:active {
+    transform: translateY(-1px) scale(0.985);
+  }
+  .fg-board .k-name {
+    background: rgba(15, 23, 42, 0.78);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 4px;
+    font-size: 11px;
+    letter-spacing: 0.2px;
+    padding: 2px 5px 2px 15px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  }
+  .fg-board .k-art {
+    margin: 3px 0 2px;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.45);
+  }
+  .fg-board .k-text {
+    background: rgba(15, 23, 42, 0.72);
+    color: #e2e8f0;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 600;
+    padding: 2px 5px 2px 15px;
+    letter-spacing: 0.1px;
+  }
+  /* Position owned count inside bottom-right of artwork so it never covers Kingdom rules text */
+  .fg-board .kingdom-supply .sup-owned-tag {
+    bottom: 24px;
+    right: 6px;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+  }
+  .fg-board .base-tile {
+    padding: 4px 6px;
+  }
+  .fg-board .base-name {
+    font-size: 12px;
+    letter-spacing: 0.15px;
+  }
+
+  /* Tactile Fanned Hand */
+  .fg-board .hand-fan {
+    padding: 22px 16px 4px;
+    min-height: 158px;
+    gap: 0;
+    overflow: visible;
+    overflow-x: auto;
+  }
+  .fg-board .hand-fan .p-card {
+    width: 106px;
+    height: 140px;
+    border-radius: 8px;
+    margin-left: var(--fan-gap, 8px);
+    transform: rotate(var(--fan-rot, 0deg)) translateY(var(--fan-drop, 0px));
+    transform-origin: center bottom;
+    transition: transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 190ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 160ms ease,
+                filter 160ms ease;
+  }
+  .fg-board .hand-fan .p-card:first-child {
+    margin-left: 0;
+  }
+  .fg-board .hand-fan .p-card:hover {
+    transform: translateY(-14px) rotate(0deg) scale(1.055);
+    z-index: 20;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.78);
+  }
+  .fg-board .hand-fan .p-card.legal:hover {
+    transform: translateY(-18px) rotate(0deg) scale(1.075);
+    box-shadow: 0 0 0 3px rgba(134, 239, 172, 0.95), 0 18px 32px rgba(0, 0, 0, 0.82);
+    z-index: 25;
+  }
+  .fg-board .hand-fan .p-card.legal-gold:hover {
+    transform: translateY(-18px) rotate(0deg) scale(1.075);
+    box-shadow: 0 0 0 3px rgba(254, 240, 138, 0.96), 0 18px 32px rgba(0, 0, 0, 0.82);
+    z-index: 25;
+  }
+  .fg-board .hand-fan .p-card.legal:active,
+  .fg-board .hand-fan .p-card.legal-gold:active {
+    transform: translateY(-10px) rotate(0deg) scale(1.02);
+  }
+  .fg-board .hand-fan .p-card.dim-hand {
+    filter: brightness(0.84) saturate(0.86);
+  }
+  .fg-board .hand-fan .p-card.dim-hand:hover {
+    filter: brightness(1) saturate(1);
+  }
+
+  /* Play Mat & Opponent Recap Strip */
+  .fg-board .play-mat {
+    background: rgba(7, 13, 18, 0.44);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.35);
+    border-radius: 10px;
+    padding: 8px 14px;
+    justify-content: flex-start;
+    transition: border-color 220ms ease;
+  }
+  .recap-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: rgba(15, 23, 42, 0.68);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: #cbd5e1;
+    animation: traySlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .recap-lbl {
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    font-weight: 800;
+    color: #94a3b8;
+    flex-shrink: 0;
+  }
+  .recap-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid #334155;
+    border-radius: 999px;
+    padding: 1.5px 8px;
+  }
+  .recap-item b { color: #f8fafc; }
+
+  /* Phase Pill in Prompt Bar */
+  .phase-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2.5px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+  }
+  .phase-action { background: rgba(37, 99, 235, 0.28); border-color: #60a5fa; color: #bfdbfe; }
+  .phase-buy { background: rgba(202, 138, 4, 0.28); border-color: #facc15; color: #fef08a; }
+  .phase-choose { background: rgba(217, 119, 6, 0.3); border-color: #fbbf24; color: #fde68a; }
+  .phase-react { background: rgba(29, 78, 216, 0.35); border-color: #93c5fd; color: #dbeafe; }
+  .phase-wait { background: rgba(51, 65, 85, 0.5); border-color: #64748b; color: #cbd5e1; }
+  .phase-over { background: rgba(22, 101, 52, 0.42); border-color: #4ade80; color: #dcfce7; }
+
+  .fg-board .prompt-bar {
+    border-radius: 9px;
+    padding: 7px 14px;
+    transition: border-color 220ms ease, box-shadow 220ms ease, background 220ms ease;
+  }
+  .fg-board .prompt-bar.turn-just-started {
+    animation: turnBannerPulse 700ms ease-out;
+  }
+
+  /* Framed Physical-Card Style Inspector */
+  .ci-frame {
+    width: 100%;
+    border-radius: 7px;
+    border: 2px solid #475569;
+    padding: 6px 8px;
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+  .ci-frame .ci-top { color: #0f172a; }
+  .ci-frame .ci-types { color: rgba(15, 23, 42, 0.72); }
+  .ci-frame .ci-text {
+    color: #0f172a;
+    background: rgba(255, 255, 255, 0.78);
+    border-radius: 4px;
+    padding: 4px 6px;
+    margin-top: 4px;
+    font-weight: 600;
+  }
+
+  /* Micro-Animations */
+  .card-enter {
+    animation: cardPopIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .tray-enter {
+    animation: traySlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .log-enter {
+    animation: logSlideIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .count-bump {
+    animation: countBump 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .val-pop {
+    animation: valPop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes legalPulse {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.48), 0 5px 14px rgba(0, 0, 0, 0.6); }
+    50% { box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.78), 0 7px 18px rgba(34, 197, 94, 0.22); }
+  }
+  @keyframes cardPopIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.88); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes traySlideIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes logSlideIn {
+    from { opacity: 0; transform: translateX(8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes countBump {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.32); }
+    100% { transform: scale(1); }
+  }
+  @keyframes valPop {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.16); filter: brightness(1.25); }
+    100% { transform: scale(1); filter: brightness(1); }
+  }
+  @keyframes turnBannerPulse {
+    0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.75), inset 0 0 26px rgba(74, 222, 128, 0.25); }
+    100% { box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.35), inset 0 0 18px rgba(34, 197, 94, 0.08); }
+  }
+
+  /* ========================================================================
+     Clean / Minimal Friend-Friendly Polish
+     ======================================================================== */
+  .topbar {
+    min-height: 40px;
+    padding: 4px 14px;
+    background: rgba(9, 14, 20, 0.96);
+    border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+  }
+  .topbar-subtle {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .room-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #141e2c;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    color: #cbd5e1;
+  }
+  .room-copy-btn code {
+    color: #facc15;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    font-weight: 800;
+  }
+  .icon-toggle-btn {
+    background: transparent;
+    border: 1px solid #2b384c;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .icon-toggle-btn.muted { opacity: 0.45; }
+
+  /* Floating Card Hover Preview (Dominion Online style — zero permanent clutter!) */
+  #card-hover-popup {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 224px;
+    z-index: 9500;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+    transition: opacity 110ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #card-hover-popup.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  .hover-card-box {
+    border-radius: 10px;
+    border: 2.5px solid #64748b;
+    padding: 8px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255,255,255,0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .hover-card-head {
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 5px;
+    padding: 4px 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .hover-card-name {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 14px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .hover-card-art {
+    height: 92px;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, 0.4);
+    background: #1a2232;
+  }
+  .hover-card-art svg { width: 100%; height: 100%; display: block; }
+  .hover-card-rules {
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 5px;
+    padding: 8px 9px;
+    font-size: 12px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: #0f172a;
+    text-align: center;
+  }
+  .hover-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: rgba(15, 23, 42, 0.85);
+    padding: 0 2px;
+  }
+
+  /* Calm, Clean Supply Tiles (Dominion Online style: art + name + count + cost only) */
+  .fg-board .kingdom-supply {
+    grid-template-rows: repeat(2, 108px);
+    gap: 8px;
+  }
+  .fg-board .base-supply {
+    grid-template-rows: repeat(4, 51px);
+    gap: 6px;
+  }
+  .fg-board .kingdom-supply .k-art {
+    margin: 3px 0 0;
+  }
+  .fg-board .kingdom-supply .sup-owned-tag {
+    bottom: 6px;
+    right: 6px;
+    font-size: 9.5px;
+    padding: 1px 5px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  .fg-board .opp-strip {
+    padding: 6px 12px;
+    background: rgba(11, 17, 25, 0.62);
+    border-color: rgba(148, 163, 184, 0.16);
+  }
+  .opp-hand-sub {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  /* Calm Sidebar Tabs (Log | Decks) */
+  .sb-tabs {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .sb-tab {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .sb-tab.active {
+    background: #1e293b;
+    color: #f8fafc;
+  }
+  .sb-panel-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 12px;
+  }
+
+  /* Clean Lobby & Invite Card */
+  .invite-card {
+    background: rgba(16, 22, 30, 0.94);
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 26px 28px;
+    max-width: 390px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    text-align: center;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  }
+  .invite-card h2 {
+    margin: 0;
+    font-family: Georgia, serif;
+    font-size: 22px;
+    color: #f3e0b5;
+  }
+  .subtle-link-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 4px 6px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .subtle-link-btn:hover:not(:disabled) {
+    color: #e2e8f0;
+    border: none;
+    filter: none;
+  }
+  .more-opts-box {
+    border-top: 1px solid #243042;
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .lobby-footer {
+    margin-top: 8px;
+    opacity: 0.55;
+    transition: opacity 150ms ease;
+  }
+  .lobby-footer:hover { opacity: 1; }
+  .res-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #e2e8f0;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid #334155;
+  }
+  .res-inline .r-act { color: #93c5fd; }
+  .res-inline .r-buy { color: #86efac; }
+  .res-inline .r-coin { color: #fde047; }
+
+  /* EN / 日本語 Language Toggle */
+  .lang-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: #141c26;
+    border: 1px solid #2b384c;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+    flex-shrink: 0;
+    margin-left: 6px;
+  }
+  .lang-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+  .lang-btn.active {
+    background: #273449;
+    color: #f8fafc;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- TOP NAVIGATION & GAME CONTROLS -->
+  <div class="topbar">
+    <div class="brand" style="cursor:pointer" onclick="if(activeTab!=='game') exitRlTools()">DOMINION</div>
+    <div id="dev-mode-tabs" class="mode-tabs hidden">
+      <button id="tab-game" class="tab-btn active" onclick="exitRlTools()">Play Game</button>
+      <button id="tab-pilot" class="tab-btn" onclick="switchTab('pilot')">RL Pilot Bots</button>
+      <button id="tab-replay" class="tab-btn" onclick="switchTab('replay')">RL Replay</button>
+    </div>
+
+    <!-- Clean Game Controls -->
+    <div id="ctrl-game" class="ctrl-strip">
+      <span id="fg-bar-idle" class="topbar-subtle"></span>
+      <div id="fg-bar-active" class="hidden" style="display:flex;align-items:center;gap:8px;flex:1">
+        <span id="fg-kingdom-pill" class="topbar-subtle"></span>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:7px">
+          <button id="fg-copy-link-btn" class="room-copy-btn" onclick="copyFgJoinLink(this)" title="Click to copy invite link">
+            <span id="fg-room-word">Room</span> <code id="fg-bar-code">------</code>
+          </button>
+          <button id="fg-sound-btn" class="icon-toggle-btn" onclick="toggleFgSound()" title="Turn sound on/off">🔔</button>
+          <button id="fg-leave-btn" class="btn-danger" onclick="leaveFgRoom()">Leave</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legacy RL 17-Card Calibration Bot Controls -->
+    <div id="ctrl-pilot" class="ctrl-strip hidden">
+      <label>Seat:
+        <select id="play-seat">
+          <option value="0">First (P0)</option>
+          <option value="1">Second (P1)</option>
+        </select>
+      </label>
+      <label>Bot:
+        <select id="play-opp">
+          <option value="engine">Chapel-Festival-Smithy Engine</option>
+          <option value="big_money_smithy">Big Money + Smithy</option>
+          <option value="big_money">Big Money</option>
+        </select>
+      </label>
+      <label>Seed: <input id="play-seed" type="number" value="42" style="width:70px" /></label>
+      <button class="btn-gold" onclick="startInteractiveGame()">New Game</button>
+      <button onclick="randomInteractiveSeed()">Random</button>
+      <label style="margin-left:auto">
+        <input id="play-omniscient" type="checkbox" onchange="renderInteractive()" />
+        Omniscient
+      </label>
+    </div>
+
+    <!-- RL Replay Controls -->
+    <div id="ctrl-replay" class="ctrl-strip hidden">
+      <label>P0:
+        <select id="rep-s0">
+          <option value="engine">Engine</option>
+          <option value="big_money_smithy">BM + Smithy</option>
+          <option value="big_money">Big Money</option>
+        </select>
+      </label>
+      <label>P1:
+        <select id="rep-s1">
+          <option value="big_money_smithy">BM + Smithy</option>
+          <option value="big_money">Big Money</option>
+          <option value="engine">Engine</option>
+        </select>
+      </label>
+      <label>Seed: <input id="rep-seed" type="number" value="42" style="width:68px" /></label>
+      <button class="btn-gold" onclick="runLiveBotMatch()">Run</button>
+      <label>Saved:
+        <select id="rep-file-select" style="max-width:190px"><option value="">(loading...)</option></select>
+      </label>
+      <button onclick="loadSelectedReplay()">Load</button>
+      <input id="rep-upload" type="file" accept=".json" onchange="uploadReplay(event)" style="max-width:210px" />
+    </div>
+
+    <!-- Language Toggle (EN / 日本語) -->
+    <div class="lang-toggle" role="group" aria-label="Language">
+      <button id="lang-en" class="lang-btn active" onclick="setLang('en')">EN</button>
+      <button id="lang-ja" class="lang-btn" onclick="setLang('ja')">日本語</button>
+    </div>
+  </div>
+
+  <!-- REPLAY SCRUBBER SUB-BAR -->
+  <div id="rep-bar" class="replay-bar hidden">
+    <button onclick="repStep(-10)">« -10</button>
+    <button onclick="repStep(-1)">‹ Prev</button>
+    <button id="rep-play-btn" class="btn-gold" onclick="toggleAutoPlay()">Play</button>
+    <button onclick="repStep(1)">Next ›</button>
+    <button onclick="repStep(10)">+10 »</button>
+    <span id="rep-step-label" style="min-width:86px;font-weight:700">Step 0 / 0</span>
+    <input id="rep-slider" type="range" min="0" max="0" value="0" oninput="setRepIdx(parseInt(this.value))" />
+    <label>Speed:
+      <select id="rep-speed">
+        <option value="650">Slow</option>
+        <option value="250" selected>Med</option>
+        <option value="80">Fast</option>
+      </select>
+    </label>
+    <label>View:
+      <select id="rep-pov" onchange="renderReplay()">
+        <option value="omniscient">Omniscient</option>
+        <option value="0">Seat 0 Obs</option>
+        <option value="1">Seat 1 Obs</option>
+      </select>
+    </label>
+  </div>
+
+  <!-- TABLETOP CONTAINER -->
+  <div id="tabletop-root" class="tabletop">
+    <div class="empty-state" style="grid-column: 1 / -1">
+      <h2>Loading Dominion 2E...</h2>
+    </div>
+  </div>
+</div>
+<div id="card-flight-layer"></div>
+<div id="card-hover-popup"></div>
+
+<script>
+const BASE_TITLE = 'Dominion';
+const FG_STORAGE_KEY = 'dominion_fg_session_v1';
+const LANG_STORAGE_KEY = 'dominion_lang_v1';
+const ACTION_PASS = 17;
+
+let currentLang = (() => {
+  try { return localStorage.getItem(LANG_STORAGE_KEY) === 'ja' ? 'ja' : 'en'; }
+  catch (_) { return 'en'; }
+})();
+
+// Official Dominion Base Set (2nd Edition) Japanese card names & text (ドミニオン：第二版)
+const JA_CARDS = {
+  Copper:      { name: '銅貨',       short: '+$1',                     full: '+$1' },
+  Silver:      { name: '銀貨',       short: '+$2',                     full: '+$2' },
+  Gold:        { name: '金貨',       short: '+$3',                     full: '+$3' },
+  Estate:      { name: '屋敷',       short: '1 勝利点',                full: '1 勝利点' },
+  Duchy:       { name: '公領',       short: '3 勝利点',                full: '3 勝利点' },
+  Province:    { name: '属州',       short: '6 勝利点',                full: '6 勝利点' },
+  Curse:       { name: '呪い',       short: '−1 勝利点',               full: '−1 勝利点' },
+  Cellar:      { name: '地下貯蔵庫', short: '+1A・捨て札→引く',        full: '+1 アクション。手札から好きな枚数を捨て札にし、同じ枚数だけカードを引く。' },
+  Chapel:      { name: '礼拝堂',     short: '手札を最大4枚廃棄',       full: '手札から最大4枚までのカードを廃棄する。' },
+  Moat:        { name: '堀',         short: '+2カード・アタック防御',  full: '+2 カード。他のプレイヤーがアタックカードを使用したとき、手札からこのカードを公開することで、そのアタックの影響を受けない。' },
+  Harbinger:   { name: '前駆者',     short: '+1C・+1A・捨て札を山札へ', full: '+1 カード、+1 アクション。自分の捨て札を見て、その中のカード1枚を山札の上に置いてもよい。' },
+  Merchant:    { name: '商人',       short: '+1C・+1A・初銀貨+$1',     full: '+1 カード、+1 アクション。このターンに初めて銀貨を場に出したとき、+$1。' },
+  Vassal:      { name: '家臣',       short: '+$2・山札上を捨て使用可', full: '+$2。山札の一番上のカードを捨て札にする。それがアクションカードなら、それを使用してもよい。' },
+  Village:     { name: '村',         short: '+1カード・+2アクション',  full: '+1 カード、+2 アクション。' },
+  Workshop:    { name: '工房',       short: 'コスト4以下を獲得',       full: 'コスト4以下のカード1枚を獲得する。' },
+  Bureaucrat:  { name: '役人',       short: '銀貨を山札へ・アタック',  full: '銀貨1枚を自分の山札の上に獲得する。他のプレイヤーは全員、手札の勝利点カード1枚を公開して山札の上に置く（なければ手札を公開する）。' },
+  Gardens:     { name: '庭園',       short: '10枚ごとに1勝利点',       full: 'ゲーム終了時、自分のデッキのカード10枚ごとに1勝利点（端数切り捨て）。' },
+  Militia:     { name: '民兵',       short: '+$2・他全員手札3枚に',    full: '+$2。他のプレイヤーは全員、手札が3枚になるまで捨て札にする。' },
+  Moneylender: { name: '金貸し',     short: '銅貨廃棄→+$3',            full: '手札の銅貨1枚を廃棄してもよい。そうした場合、+$3。' },
+  Poacher:     { name: '密猟者',     short: '+1C・+1A・+$1・捨て札',   full: '+1 カード、+1 アクション、+$1。空のサプライの山1つにつき、手札1枚を捨て札にする。' },
+  Remodel:     { name: '改築',       short: '1枚廃棄→+$2獲得',         full: '手札のカード1枚を廃棄する。廃棄したカードよりコストが最大2多いカード1枚を獲得する。' },
+  Smithy:      { name: '鍛冶屋',     short: '+3 カード',               full: '+3 カード。' },
+  ThroneRoom:  { name: '玉座の間',   short: 'アクションを2回使用',     full: '手札のアクションカード1枚を2回使用してもよい。' },
+  Bandit:      { name: '山賊',       short: '金貨獲得・財宝廃棄',      full: '金貨1枚を獲得する。他のプレイヤーは全員、山札の上から2枚を公開し、銅貨以外の財宝カード1枚を廃棄し、残りを捨て札にする。' },
+  CouncilRoom: { name: '議事堂',     short: '+4C・+1購入・他+1C',      full: '+4 カード、+1 購入。他のプレイヤーは全員、カードを1枚引く。' },
+  Festival:    { name: '祝祭',       short: '+2A・+1購入・+$2',        full: '+2 アクション、+1 購入、+$2。' },
+  Laboratory:  { name: '研究所',     short: '+2カード・+1アクション',  full: '+2 カード、+1 アクション。' },
+  Library:     { name: '書庫',       short: '手札7枚まで引く',         full: '手札が7枚になるまでカードを引く。その途中で引いたアクションカードは脇に置いてもよく、引き終わった後に捨て札にする。' },
+  Market:      { name: '市場',       short: '+1C・+1A・+1購入・+$1',   full: '+1 カード、+1 アクション、+1 購入、+$1。' },
+  Mine:        { name: '鉱山',       short: '財宝廃棄→+$3手札へ',      full: '手札の財宝カード1枚を廃棄してもよい。そうした場合、それよりコストが最大3多い財宝カード1枚を手札に獲得する。' },
+  Sentry:      { name: '衛兵',       short: '+1C・+1A・山札上2枚確認', full: '+1 カード、+1 アクション。山札の上から2枚を見て、好きな枚数を廃棄・捨て札にし、残りを好きな順で山札の上に戻す。' },
+  Witch:       { name: '魔女',       short: '+2カード・呪いを与える',  full: '+2 カード。他のプレイヤーは全員、呪い1枚を獲得する。' },
+  Artisan:     { name: '職人',       short: '5以下手札へ・1枚山札へ',  full: 'コスト5以下のカード1枚を手札に獲得する。その後、手札のカード1枚を山札の上に置く。' }
+};
+
+const JA_TYPES = {
+  Action: 'アクション',
+  Treasure: '財宝',
+  Victory: '勝利点',
+  Curse: '呪い',
+  Attack: 'アタック',
+  Reaction: 'リアクション',
+  Duration: '持続'
+};
+
+const JA_PRESETS = {
+  first_game: '最初のゲーム',
+  size_distortion: 'サイズ変形',
+  deck_top: 'デッキトップ',
+  sleight_of_hand: '早業',
+  improvements: '改善',
+  silver_and_gold: '銀と金',
+  rl_pilot_k1: 'RLパイロット (王国#1)',
+  random: 'ランダム10枚',
+  custom: 'カスタム10枚を選ぶ...'
+};
+
+const UI_TEXT = {
+  en: {
+    brand: 'DOMINION',
+    titleBase: 'Dominion',
+    titleMyTurn: '● Your Turn — Dominion',
+    titleWaiting: 'Waiting ({name}) — Dominion',
+    roomWord: 'Room',
+    leave: 'Leave',
+    copyInviteTip: 'Click to copy invite link',
+    soundTip: 'Turn sound on/off',
+    linkCopied: 'Link Copied!',
+    playDominion: 'Play Dominion',
+    newGame: 'New Game',
+    joinRoomTitle: 'Join a Room',
+    joinGameTitle: 'Join Dominion Game',
+    players: 'Players',
+    nPlayers: '{n} Players',
+    you: 'You',
+    playerN: 'Player {n}',
+    inviteFriend: 'Invite a Friend',
+    bot: 'Bot',
+    easyBot: 'Easy Bot',
+    mediumBot: 'Medium Bot',
+    cardSet: 'Card Set',
+    random10: 'Random 10 Cards',
+    custom10: 'Choose Custom 10...',
+    selectedCount: 'Selected:',
+    randomBtn: 'Random',
+    clearBtn: 'Clear',
+    moreOpts: 'More options ▸',
+    hideOpts: 'Hide options ▴',
+    gameSeed: 'Game Seed (optional)',
+    seedPlaceholder: 'Random',
+    randomizeOrder: 'Randomize turn order',
+    startGame: 'Start Game',
+    createRoom: 'Create Room',
+    roomCode: 'Room Code',
+    yourName: 'Your Name',
+    enterName: 'Enter your name',
+    join: 'Join',
+    joinGame: 'Join Game',
+    orNewGame: 'Or start a new game instead',
+    rlToolsLink: 'RL Replay & Pilot Tools',
+    waitingTitle: 'Waiting for Friends',
+    waitingSub: 'Send the invite link or room code below',
+    ready: 'Ready',
+    waitingDot: 'Waiting...',
+    copyInviteLink: 'Copy Invite Link',
+    fillBotsStart: 'Fill with Bot{s} & Start',
+    cancel: 'Cancel',
+    reconnecting: 'Reconnecting to Room {code}...',
+    fetchingState: 'Fetching current game state...',
+    loadingCatalog: 'Loading Dominion...',
+    inHand: '{n} in hand',
+    vpShort: '{n} VP',
+    cardsCount: '{n} cards',
+    trash: 'Trash',
+    empty: 'Empty',
+    deck: 'Deck',
+    discard: 'Discard',
+    nKnown: '{n} known',
+    playedBy: 'Played by {name}',
+    hoverTip: 'Hover any card to read its text',
+    emptyPiles: 'Empty piles: {n}/{max}',
+    recent: 'Recent',
+    actionCount: '{n} Action{s}',
+    buyCount: '{n} Buy{s}',
+    onSilver: '+${n} on Silver',
+    gameLog: 'Game Log',
+    decks: 'Decks',
+    turnN: 'Turn {n}',
+    turnHeader: 'Turn {n} — {name}',
+    gameStartedLog: 'Game started — waiting for first move.',
+    handEmpty: 'Hand is empty',
+    gameOverCap: 'Game ended at turn limit.',
+    wonMsg: '{names} won!',
+    victoryHeading: 'Victory — {names}!',
+    sharedVictoryHeading: 'Shared Victory — {names}!',
+    capHeading: 'Game Ended at Turn Cap',
+    turnsSuffix: '{n} turns',
+    waitingOnPlayers: 'Waiting on {n} player{s}...',
+    acceptRematch: 'Accept Rematch',
+    playAgain: 'Play Again',
+    waitingForPlayer: 'Waiting for {name}{detail}...',
+    actionPrompt: 'Play an Action from your hand, or click End Actions',
+    endActions: 'End Actions',
+    buyPromptTreasures: 'Play Treasures or buy a card',
+    buyPromptNoTreasures: 'Buy a glowing card, or end your turn',
+    playTreasuresBtn: 'Play Treasures (+${n})',
+    endTurn: 'End Turn',
+    chooseOptionAbove: 'Choose an option above',
+    decidingNow: 'Deciding Now',
+    nextCard: 'Next Card',
+    done: 'Done',
+    errCustom10: 'Select exactly 10 Kingdom cards (currently {n}).',
+    errEnterCode: 'Enter a room code to join.',
+    errExpired: 'Room expired or server restarted.'
+  },
+  ja: {
+    brand: 'DOMINION',
+    titleBase: 'ドミニオン',
+    titleMyTurn: '● あなたの手番 — ドミニオン',
+    titleWaiting: '{name} の手番 — ドミニオン',
+    roomWord: 'ルーム',
+    leave: '退出',
+    copyInviteTip: 'クリックして招待リンクをコピー',
+    soundTip: '通知音のオン/オフ',
+    linkCopied: 'コピーしました！',
+    playDominion: 'ドミニオンを遊ぶ',
+    newGame: '新しいゲーム',
+    joinRoomTitle: 'ルームに参加',
+    joinGameTitle: 'ゲームに参加',
+    players: '人数',
+    nPlayers: '{n}人',
+    you: 'あなた',
+    playerN: 'プレイヤー {n}',
+    inviteFriend: '友達を招待',
+    bot: 'ボット',
+    easyBot: 'やさしいボット',
+    mediumBot: 'ふつうボット',
+    cardSet: 'サプライ',
+    random10: 'ランダム10枚',
+    custom10: 'カスタム10枚を選ぶ...',
+    selectedCount: '選択中:',
+    randomBtn: 'ランダム',
+    clearBtn: 'クリア',
+    moreOpts: '詳細設定 ▸',
+    hideOpts: '詳細設定を閉じる ▴',
+    gameSeed: 'シード値（任意）',
+    seedPlaceholder: 'ランダム',
+    randomizeOrder: '手番をランダムにする',
+    startGame: 'ゲーム開始',
+    createRoom: 'ルーム作成',
+    roomCode: 'ルームコード',
+    yourName: '名前',
+    enterName: '名前を入力',
+    join: '参加',
+    joinGame: 'ゲームに参加する',
+    orNewGame: 'または新しいゲームを作る',
+    rlToolsLink: 'RL リプレイ / パイロットツール',
+    waitingTitle: '参加待ち',
+    waitingSub: '招待リンクまたはルームコードを友達に送ってください',
+    ready: '準備完了',
+    waitingDot: '参加待ち...',
+    copyInviteLink: '招待リンクをコピー',
+    fillBotsStart: 'ボットを入れて開始',
+    cancel: 'キャンセル',
+    reconnecting: 'ルーム {code} に再接続中...',
+    fetchingState: 'ゲーム状態を読み込んでいます...',
+    loadingCatalog: '読み込み中...',
+    inHand: '手札 {n}枚',
+    vpShort: '{n}点',
+    cardsCount: '計 {n}枚',
+    trash: '廃棄',
+    empty: '空',
+    deck: '山札',
+    discard: '捨て札',
+    nKnown: '上{n}枚確認済',
+    playedBy: '{name} の場',
+    hoverTip: 'カードにカーソルを合わせると効果を表示',
+    emptyPiles: '空の山: {n}/{max}',
+    recent: '直前の動き',
+    actionCount: 'アクション {n}',
+    buyCount: '購入 {n}',
+    onSilver: '初銀貨 +${n}',
+    gameLog: 'ログ',
+    decks: 'デッキ',
+    turnN: 'ターン {n}',
+    turnHeader: 'ターン {n} — {name}',
+    gameStartedLog: 'ゲーム開始 — 最初の手番を待っています。',
+    handEmpty: '手札がありません',
+    gameOverCap: 'ターン上限に達して終了しました。',
+    wonMsg: '{names} の勝利！',
+    victoryHeading: '勝利 — {names}！',
+    sharedVictoryHeading: '同率優勝 — {names}！',
+    capHeading: 'ターン上限で終了',
+    turnsSuffix: '{n}ターン',
+    waitingOnPlayers: '他 {n}人の承認待ち...',
+    acceptRematch: '再戦を受ける',
+    playAgain: 'もう一度遊ぶ',
+    waitingForPlayer: '{name} の操作待ち{detail}...',
+    actionPrompt: '手札のアクションを使用するか、「アクション終了」を押してください',
+    endActions: 'アクション終了',
+    buyPromptTreasures: '財宝を出すか、カードを購入してください',
+    buyPromptNoTreasures: '光っているカードを購入するか、ターンを終了してください',
+    playTreasuresBtn: '財宝をすべて出す (+${n})',
+    endTurn: 'ターン終了',
+    chooseOptionAbove: '上の選択肢を選んでください',
+    decidingNow: '選択中',
+    nextCard: '次のカード',
+    done: '完了',
+    errCustom10: '王国カードをちょうど10枚選んでください（現在 {n}枚）。',
+    errEnterCode: 'ルームコードを入力してください。',
+    errExpired: 'ルームが見つからないか、サーバーが再起動されました。'
+  }
+};
+
+function t(key, vars) {
+  const dict = UI_TEXT[currentLang] || UI_TEXT.en;
+  let str = dict[key] !== undefined ? dict[key] : (UI_TEXT.en[key] || key);
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+    }
+  }
+  return str;
+}
+
+function cardName(id) {
+  if (currentLang === 'ja' && JA_CARDS[id]) return JA_CARDS[id].name;
+  return cardById[id]?.name || id;
+}
+
+function cardShort(id) {
+  if (currentLang === 'ja' && JA_CARDS[id]) return JA_CARDS[id].short;
+  return cardById[id]?.short_text || '';
+}
+
+function cardFull(id) {
+  if (currentLang === 'ja' && JA_CARDS[id]) return JA_CARDS[id].full;
+  return cardById[id]?.full_text || '';
+}
+
+function cardTypeLabel(type) {
+  if (currentLang === 'ja') return JA_TYPES[type] || type;
+  return type;
+}
+
+function cardExpansionLabel(exp) {
+  if (currentLang === 'ja' && exp === 'Base 2E') return '基本第二版';
+  return exp;
+}
+
+function presetLabel(modeOrId, fallbackEn) {
+  if (currentLang === 'ja' && JA_PRESETS[modeOrId]) return JA_PRESETS[modeOrId];
+  return (fallbackEn || modeOrId || '').replace(/\s*\(Base 2E\)/, '');
+}
+
+function displaySeatName(raw) {
+  if (currentLang !== 'ja') return raw;
+  const s = String(raw || '');
+  let m = s.match(/^Tactical Bot #(\d+)$/);
+  if (m) return `ボット #${m[1]}`;
+  m = s.match(/^BM \+ Action Bot #(\d+)$/);
+  if (m) return `ふつうボット #${m[1]}`;
+  m = s.match(/^Big Money Bot #(\d+)$/);
+  if (m) return `やさしいボット #${m[1]}`;
+  m = s.match(/^Waiting for Player (\d+)\.\.\.$/);
+  if (m) return `プレイヤー ${m[1]} 待ち...`;
+  m = s.match(/^Open Seat \(P(\d+)\)$/);
+  if (m) return `空き席`;
+  return s;
+}
+
+function displaySeatNames(arr) {
+  return (arr || []).map(displaySeatName);
+}
+
+function translateCardNamesInPlainText(text) {
+  if (currentLang !== 'ja' || !catalog) return text;
+  let out = text;
+  const defs = [...catalog.cards].sort((a, b) => b.name.length - a.name.length);
+  for (const d of defs) {
+    const ja = JA_CARDS[d.id]?.name;
+    if (ja) out = out.replace(new RegExp(`\\b${d.name}\\b`, 'g'), ja);
+  }
+  return out;
+}
+
+function localizePassLabel(label) {
+  if (!label) return t('done');
+  if (currentLang !== 'ja') return label;
+  if (label === 'Done Trashing') return '廃棄を終了';
+  if (label === 'Done Discarding') return '捨て札を終了';
+  const mDraw = label.match(/^Done \(Draw (\d+)\)$/);
+  if (mDraw) return `完了（${mDraw[1]}枚引く）`;
+  if (label === 'Skip Topdeck') return '山札に戻さない';
+  if (label === 'Skip Mine') return '鉱山を使わない';
+  if (label === 'Skip Throne Room') return '玉座の間を使わない';
+  return label;
+}
+
+function localizeOptionLabel(label) {
+  if (currentLang !== 'ja') return label;
+  let m;
+  if ((m = label.match(/^Play (.+)$/))) return `${translateCardNamesInPlainText(m[1])} を使用`;
+  if (label === 'Leave in Discard') return '捨て札に残す';
+  if (label === 'Trash Copper (+$3)') return '銅貨を廃棄 (+$3)';
+  if (label === 'Skip') return '使わない';
+  if (label === 'Reveal Moat (Block Attack)') return '堀を公開（防御）';
+  if (label === "Don't Reveal") return '公開しない';
+  if ((m = label.match(/^Keep (.+) \(Topdeck\)$/))) return `${translateCardNamesInPlainText(m[1])} を残す（山札へ）`;
+  if ((m = label.match(/^Keep (.+)$/))) return `${translateCardNamesInPlainText(m[1])} を手札に加える`;
+  if (label === 'Set Aside (Skip)') return '脇に置く（スキップ）';
+  if ((m = label.match(/^Trash (.+)$/))) return `${translateCardNamesInPlainText(m[1])} を廃棄`;
+  if ((m = label.match(/^Discard (.+)$/))) return `${translateCardNamesInPlainText(m[1])} を捨て札に`;
+  if ((m = label.match(/^(.+) on top \(drawn 1st\)$/))) return `${translateCardNamesInPlainText(m[1])} を一番上（先に引く）`;
+  return translateCardNamesInPlainText(label);
+}
+
+function localizePromptMessage(msg, seatNames) {
+  if (currentLang !== 'ja') return replaceSeatTags(msg, seatNames);
+  let out = msg;
+  let m;
+  if ((m = out.match(/^Chapel — Click a card in hand to trash \(up to (\d+) left\), or Done$/))) {
+    out = `礼拝堂 — 廃棄する手札を選んでください（残り最大${m[1]}枚）、または「廃棄を終了」`;
+  } else if ((m = out.match(/^Cellar — Click cards in hand to discard \((\d+) discarded so far\), then Done to draw$/))) {
+    out = `地下貯蔵庫 — 捨て札にする手札を選んでください（現在${m[1]}枚）。完了で同じ枚数引きます`;
+  } else if (out.startsWith('Harbinger —')) {
+    out = '前駆者 — 山札の上に置くカードを捨て札から選ぶか、スキップしてください';
+  } else if ((m = out.match(/^Vassal discarded (.+) — Play it\?$/))) {
+    out = `家臣で ${m[1]} を捨て札にしました — 使用しますか？`;
+  } else if ((m = out.match(/^Poacher — Click a card in hand to discard \((\d+) required\)$/))) {
+    out = `密猟者 — 手札を捨て札にしてください（残り${m[1]}枚）`;
+  } else if (out.startsWith('Moneylender —')) {
+    out = '金貸し — 手札の銅貨1枚を廃棄して +$3 を得ますか？';
+  } else if (out.startsWith('Remodel — Click a card in hand')) {
+    out = '改築 — 廃棄する手札を1枚選んでください（コスト+2までのカードを獲得）';
+  } else if (out.startsWith('Mine — Click a Treasure in hand')) {
+    out = '鉱山 — 廃棄する財宝カードを選んでください（コスト+3までの財宝を手札に獲得）';
+  } else if ((m = out.match(/^(.+) — Click (a card|a Treasure) in Supply costing up to \$(\d+) to gain(.*)$/))) {
+    const kind = m[2] === 'a Treasure' ? '財宝カード' : 'カード';
+    const dest = m[4].includes('hand') ? '手札に獲得' : m[4].includes('deck') ? '山札の上に獲得' : '獲得';
+    out = `${m[1]} — コスト$${m[3]}以下の${kind}をサプライから選んで${dest}してください`;
+  } else if (out.startsWith('Artisan — Click a card from your hand')) {
+    out = '職人 — 手札から1枚選んで山札の上に置いてください';
+  } else if (out.startsWith('Throne Room —')) {
+    out = '玉座の間 — 2回使用するアクションカードを手札から選ぶか、スキップしてください';
+  } else if ((m = out.match(/^Library drew (.+) \((\d+)\/7 in hand\) — Keep in hand or set aside\?$/))) {
+    out = `書庫で ${m[1]} を引きました（手札 ${m[2]}/7枚）— 手札に加えますか？脇に置きますか？`;
+  } else if ((m = out.match(/^Sentry top 2: (.+) & (.+) — Decide what to do with (.+) first:$/))) {
+    out = `衛兵 山札上2枚（${m[1]}・${m[2]}）— まず ${m[3]} の扱いを選んでください`;
+  } else if ((m = out.match(/^Sentry — Decide what to do with (.+):$/))) {
+    out = `衛兵 — ${m[1]} の扱いを選んでください`;
+  } else if (out.startsWith('Sentry — Which card should go ON TOP')) {
+    out = '衛兵 — どちらのカードを一番上（次に引くカード）にしますか？';
+  } else if ((m = out.match(/^(P\d+) played (.+) — Reveal Moat from hand to block the attack\?$/))) {
+    out = `${m[1]} が ${m[2]} を使用 — 手札の堀を公開して防御しますか？`;
+  } else if ((m = out.match(/^Militia Attack — Discard down to 3 cards \((\d+) more to discard\)$/))) {
+    out = `民兵のアタック — 手札が3枚になるまで捨て札にしてください（残り${m[1]}枚）`;
+  } else if (out.startsWith('Bureaucrat Attack —')) {
+    out = '役人のアタック — 手札の勝利点カードを1枚選んで山札の上に置いてください';
+  } else if (out.startsWith('Bandit Attack —')) {
+    out = '山賊のアタック — 廃棄する財宝カードを選んでください（もう1枚は捨て札になります）';
+  }
+  return replaceSeatTags(translateCardNamesInPlainText(out), seatNames);
+}
+
+function localizePublicPending(lbl) {
+  if (!lbl) return '';
+  if (currentLang !== 'ja') return ` (${escapeHtml(lbl)})`;
+  let out = lbl;
+  let m;
+  if ((m = out.match(/^Militia: discarding down to 3 \((\d+) more\)$/))) out = `民兵: 捨て札残り${m[1]}枚`;
+  else if ((m = out.match(/^Moat: reacting to (.+)$/))) out = `堀: ${m[1]} へのリアクション`;
+  else if ((m = out.match(/^Chapel: trashing up to (\d+) more card\(s\)$/))) out = `礼拝堂: 廃棄選択中`;
+  else if (out.startsWith('Cellar:')) out = '地下貯蔵庫: 捨て札選択中';
+  else if (out.startsWith('Harbinger:')) out = '前駆者: 山札に戻すカード選択中';
+  else if (out.startsWith('Vassal:')) out = '家臣: 使用判断中';
+  else if (out.startsWith('Poacher:')) out = '密猟者: 捨て札選択中';
+  else if (out.startsWith('Moneylender:')) out = '金貸し: 廃棄判断中';
+  else if (out.startsWith('Remodel:')) out = '改築: カード選択中';
+  else if (out.startsWith('Mine:')) out = '鉱山: 財宝選択中';
+  else if (out.startsWith('Artisan:')) out = '職人: カード選択中';
+  else if (out.startsWith('Throne Room:')) out = '玉座の間: アクション選択中';
+  else if (out.startsWith('Library:')) out = '書庫: 引くカード選択中';
+  else if (out.startsWith('Sentry:')) out = '衛兵: 山札上を確認中';
+  else if (out.startsWith('Bureaucrat:')) out = '役人: 勝利点選択中';
+  else if (out.startsWith('Bandit:')) out = '山賊: 廃棄する財宝を選択中';
+  else if ((m = out.match(/^(.+): gaining a card costing up to \$(\d+)$/))) out = `${m[1]}: コスト$${m[2]}以下を獲得中`;
+  return `（${escapeHtml(translateCardNamesInPlainText(out))}）`;
+}
+
+function localizeLogRawText(text) {
+  if (currentLang !== 'ja') return text;
+  let m;
+  const pfx = text.match(/^(P\d+)\s+(.*)$/);
+  const who = pfx ? `${pfx[1]} ` : '';
+  const body = pfx ? pfx[2] : text;
+  let res = body;
+
+  if ((m = body.match(/^plays (.+) again \(Throne Room\)$/))) res = `${m[1]} をもう一度使用（玉座の間）`;
+  else if ((m = body.match(/^plays (.+) with Throne Room \(1st time\)$/))) res = `玉座の間で ${m[1]} を使用（1回目）`;
+  else if ((m = body.match(/^plays (.+) via Vassal$/))) res = `家臣で ${m[1]} を使用`;
+  else if ((m = body.match(/^plays (.+) \(\+\$(\d+), \+\$(\d+) Merchant\)$/))) res = `${m[1]} を場に出した (+$${m[2]}, 商人 +$${m[3]})`;
+  else if ((m = body.match(/^plays (.+) \(\+\$(\d+)\)$/))) res = `${m[1]} を場に出した (+$${m[2]})`;
+  else if ((m = body.match(/^plays (.+)$/))) res = `${m[1]} を使用`;
+  else if (body === 'ends Action phase') res = 'アクションフェイズを終了';
+  else if (body === 'ends Buy phase') res = '購入フェイズを終了';
+  else if ((m = body.match(/^buys (.+)$/))) res = `${m[1]} を購入`;
+  else if ((m = body.match(/^gains (.+) to hand \((.+)\)$/))) res = `${m[1]} を手札に獲得（${m[2]}）`;
+  else if ((m = body.match(/^gains (.+) onto (?:their )?deck \((.+)\)$/))) res = `${m[1]} を山札の上に獲得（${m[2]}）`;
+  else if ((m = body.match(/^gains (.+) \((.+)\)$/))) res = `${m[1]} を獲得（${m[2]}）`;
+  else if ((m = body.match(/^trashes Copper for \+\$3 \(Moneylender\)$/))) res = '銅貨を廃棄して +$3（金貸し）';
+  else if (body === 'declines to trash Copper (Moneylender)') res = '銅貨を廃棄せず（金貸し）';
+  else if ((m = body.match(/^trashes (.+) and discards (.+) \(Bandit\)$/))) res = `${m[1]} を廃棄し、${m[2]} を捨て札に（山賊）`;
+  else if ((m = body.match(/^trashes (.+) \((.+)\)$/))) res = `${m[1]} を廃棄（${m[2]}）`;
+  else if ((m = body.match(/^discards set-aside (.+) \(Library\)$/))) res = `脇に置いた ${m[1]} を捨て札に（書庫）`;
+  else if (body === 'discards nothing (Cellar)') res = '捨て札なし（地下貯蔵庫）';
+  else if ((m = body.match(/^discards (.+) \((.+)\)$/))) res = `${m[1]} を捨て札に（${m[2]}）`;
+  else if (body === 'finishes Chapel trashing') res = '礼拝堂の廃棄を終了';
+  else if ((m = body.match(/^finishes Cellar \(draws (\d+)\)$/))) res = `地下貯蔵庫で ${m[1]} 枚引いた`;
+  else if ((m = body.match(/^draws (\d+)(?: card)? \((.+)\)$/))) res = `${m[1]} 枚引いた（${m[2]}）`;
+  else if (body === 'skips Harbinger topdeck') res = '前駆者で山札に戻さず';
+  else if ((m = body.match(/^topdecks (.+) \(Harbinger\)$/))) res = `${m[1]} を山札の上に置いた（前駆者）`;
+  else if (body === 'puts a card from discard onto their deck (Harbinger)') res = '捨て札から1枚を山札の上に置いた（前駆者）';
+  else if (body === 'puts a card from hand onto their deck (Artisan)') res = '手札から1枚を山札の上に置いた（職人）';
+  else if ((m = body.match(/^puts (.+) onto their deck \(Artisan\)$/))) res = `${m[1]} を山札の上に置いた（職人）`;
+  else if ((m = body.match(/^leaves (.+) in discard \(Vassal\)$/))) res = `${m[1]} を捨て札に残した（家臣）`;
+  else if ((m = body.match(/^skips (.+)$/))) res = `${m[1]} をスキップ`;
+  else if (body === 'keeps a card (Library)') res = '1枚を手札に加えた（書庫）';
+  else if ((m = body.match(/^keeps (.+) \(Library\)$/))) res = `${m[1]} を手札に加えた（書庫）`;
+  else if ((m = body.match(/^sets aside (.+) \(Library\)$/))) res = `${m[1]} を脇に置いた（書庫）`;
+  else if (body === 'keeps a card to put back on deck (Sentry)') res = '1枚を山札に戻す選択（衛兵）';
+  else if ((m = body.match(/^keeps (.+) for deck \(Sentry\)$/))) res = `${m[1]} を山札に戻す選択（衛兵）`;
+  else if ((m = body.match(/^puts (.+) on top, then (.+) \(Sentry\)$/))) res = `${m[1]} を上、次に ${m[2]} を山札へ（衛兵）`;
+  else if ((m = body.match(/^puts (\d+) card\(s\) back on deck \(Sentry\)$/))) res = `${m[1]} 枚を山札の上に戻した（衛兵）`;
+  else if ((m = body.match(/^puts (.+) back on deck \(Sentry\)$/))) res = `${m[1]} を山札の上に戻した（衛兵）`;
+  else if ((m = body.match(/^reveals Moat and blocks (.+)$/))) res = `堀を公開して ${m[1]} を防御`;
+  else if ((m = body.match(/^reveals (.+) and puts it onto their deck \(Bureaucrat\)$/))) res = `${m[1]} を公開して山札の上に置いた（役人）`;
+  else if ((m = body.match(/^reveals hand \((.+)\) — no Victory cards \(Bureaucrat\)$/))) res = `手札（${m[1]}）を公開 — 勝利点なし（役人）`;
+  else if ((m = body.match(/^reveals (.+) and discards them \(Bandit\)$/))) res = `${m[1]} を公開して捨て札に（山賊）`;
+  else if ((m = body.match(/^reveals (.+), trashes (.+) \(Bandit\)$/))) res = `${m[1]} を公開し、${m[2]} を廃棄（山賊）`;
+  else if ((m = body.match(/^reveals (.+) \(Bandit\)$/))) res = `${m[1]} を公開（山賊）`;
+
+  return who + translateCardNamesInPlainText(res);
+}
+
+function updateLangToggleUi() {
+  document.documentElement.lang = currentLang;
+  const enBtn = document.getElementById('lang-en');
+  const jaBtn = document.getElementById('lang-ja');
+  if (enBtn) enBtn.classList.toggle('active', currentLang === 'en');
+  if (jaBtn) jaBtn.classList.toggle('active', currentLang === 'ja');
+  const leaveBtn = document.getElementById('fg-leave-btn');
+  if (leaveBtn) leaveBtn.textContent = t('leave');
+  const roomWord = document.getElementById('fg-room-word');
+  if (roomWord) roomWord.textContent = t('roomWord');
+  const copyBtn = document.getElementById('fg-copy-link-btn');
+  if (copyBtn) copyBtn.title = t('copyInviteTip');
+  const soundBtn = document.getElementById('fg-sound-btn');
+  if (soundBtn) soundBtn.title = t('soundTip');
+}
+
+function setLang(lang) {
+  if (lang !== 'en' && lang !== 'ja') return;
+  if (lang === currentLang) return;
+  if (activeTab === 'game' && !fgSession) syncLobbyInputsFromDom();
+  currentLang = lang;
+  try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (_) {}
+  hideCardHover();
+  updateLangToggleUi();
+  updateFgTopbar();
+  updateDocumentTitle();
+  if (activeTab === 'game') {
+    // Remount tabletop cleanly so all card titles, headers, and log entries immediately re-render in new language
+    fgShellMeta = null;
+    renderFg(null, false);
+  }
+}
+
+let activeTab = 'game';
+
+// Catalog loaded dynamically from /api/catalog
+let catalog = null;
+let cardById = {};
+
+// Full-game (N-player Base 2E) state
+let fgSession = null; // { room_code, token }
+let fgData = null;
+let fgPollTimer = null;
+let fgPollInFlight = false;
+let fgCmdInFlight = false;
+let fgLastWasMyTurn = false;
+let fgLastError = '';
+let fgPendingRoomCode = '';
+let fgAudioCtx = null;
+let fgSoundEnabled = true;
+let fgSidebarTab = 'log'; // 'log' | 'decks'
+let lastInspectedCardId = null;
+let showMoreLobbyOpts = false;
+
+// Incremental DOM & animation diff state for Base 2E tabletop
+let fgPrevData = null;
+let fgShellMeta = null; // { room_code, num_players, your_seat, kingdom_key }
+let fgRenderedLogCount = 0;
+let fgLastLogTurnKey = '';
+let fgLastTrayKey = '';
+let fgLastInPlaySig = '';
+let fgLastHandSig = '';
+let fgRecentOppRecap = [];
+
+// Lobby form state (preserved across re-renders)
+let lobbyState = {
+  hostName: 'Player 1',
+  numPlayers: 2,
+  seatSpecs: ['human', 'bot:tactical', 'bot:tactical', 'bot:tactical'],
+  shuffleSeats: false,
+  kingdomMode: 'first_game',
+  customKingdom: ['Cellar','Chapel','Moat','Village','Smithy','Militia','Market','Witch','Laboratory','Artisan'],
+  seed: '',
+  joinName: 'Player 2',
+  joinCode: ''
+};
+
+// Legacy RL Pilot & Replay state
+let playData = null;
+let replayData = null;
+let repIdx = 0;
+let playTimer = null;
+
+// ============================================================================
+// Artwork Registry (All 33 Base Set 2E Cards — keyed by CardId)
+// ============================================================================
+const CARD_SVGS_BY_ID = {
+  Copper: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#3a2114"/><circle cx="50" cy="27" r="20" fill="#c26b36" stroke="#f0a875" stroke-width="2.5"/><circle cx="50" cy="27" r="14" fill="none" stroke="#7c3a16" stroke-width="1.5" stroke-dasharray="3 2"/><text x="50" y="34" text-anchor="middle" font-size="20" font-weight="800" font-family="Georgia,serif" fill="#3f1a08">1</text></svg>`,
+  Silver: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e293b"/><circle cx="50" cy="27" r="20" fill="#cbd5e1" stroke="#f8fafc" stroke-width="2.5"/><path d="M37 16 L63 38" stroke="#ffffff" stroke-width="3" opacity="0.45"/><circle cx="50" cy="27" r="14" fill="none" stroke="#64748b" stroke-width="1.5"/><text x="50" y="34" text-anchor="middle" font-size="20" font-weight="800" font-family="Georgia,serif" fill="#1e293b">2</text></svg>`,
+  Gold: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#3b2606"/><g stroke="#facc15" stroke-width="2" opacity="0.5"><line x1="50" y1="2" x2="50" y2="52"/><line x1="18" y1="27" x2="82" y2="27"/><line x1="27" y1="8" x2="73" y2="46"/><line x1="73" y1="8" x2="27" y2="46"/></g><circle cx="50" cy="27" r="19" fill="#facc15" stroke="#fef08a" stroke-width="2.5"/><circle cx="50" cy="27" r="13.5" fill="none" stroke="#a16207" stroke-width="1.5"/><text x="50" y="34" text-anchor="middle" font-size="20" font-weight="800" font-family="Georgia,serif" fill="#713f12">3</text></svg>`,
+  Estate: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#7dd3fc"/><ellipse cx="50" cy="54" rx="65" ry="22" fill="#4ade80"/><rect x="34" y="24" width="32" height="20" fill="#e7dcc8" stroke="#57432f" stroke-width="1.5"/><polygon points="30,25 50,10 70,25" fill="#9a3412" stroke="#57432f" stroke-width="1.5"/><rect x="46" y="32" width="8" height="12" fill="#78350f"/><rect x="38" y="28" width="5" height="5" fill="#fef08a"/><rect x="57" y="28" width="5" height="5" fill="#fef08a"/></svg>`,
+  Duchy: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#60a5fa"/><ellipse cx="50" cy="55" rx="68" ry="18" fill="#22c55e"/><rect x="24" y="18" width="14" height="27" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/><rect x="62" y="18" width="14" height="27" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/><rect x="38" y="24" width="24" height="21" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/><polygon points="22,18 31,8 40,18" fill="#1d4ed8"/><polygon points="60,18 69,8 78,18" fill="#1d4ed8"/><path d="M46 45 V35 A4 4 0 0 1 54 35 V45 Z" fill="#475569"/></svg>`,
+  Province: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#38bdf8"/><circle cx="78" cy="14" r="9" fill="#fde047"/><ellipse cx="50" cy="55" rx="70" ry="16" fill="#16a34a"/><rect x="18" y="22" width="14" height="24" fill="#f1f5f9" stroke="#334155" stroke-width="1.4"/><rect x="68" y="22" width="14" height="24" fill="#f1f5f9" stroke="#334155" stroke-width="1.4"/><rect x="32" y="15" width="36" height="31" fill="#f8fafc" stroke="#334155" stroke-width="1.4"/><polygon points="16,22 25,11 34,22" fill="#dc2626"/><polygon points="66,22 75,11 84,22" fill="#dc2626"/><polygon points="41,15 50,3 59,15" fill="#ca8a04"/><path d="M45 46 V34 A5 5 0 0 1 55 34 V46 Z" fill="#1e293b"/></svg>`,
+  Curse: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#2e1065"/><ellipse cx="50" cy="46" rx="40" ry="8" fill="#7e22ce" opacity="0.5"/><circle cx="50" cy="23" r="14" fill="#d8b4fe"/><rect x="42" y="32" width="16" height="9" rx="2" fill="#d8b4fe"/><circle cx="44" cy="22" r="3.5" fill="#2e1065"/><circle cx="56" cy="22" r="3.5" fill="#2e1065"/><polygon points="50,26 48,30 52,30" fill="#2e1065"/><line x1="46" y1="35" x2="46" y2="41" stroke="#2e1065" stroke-width="1.5"/><line x1="50" y1="35" x2="50" y2="41" stroke="#2e1065" stroke-width="1.5"/><line x1="54" y1="35" x2="54" y2="41" stroke="#2e1065" stroke-width="1.5"/></svg>`,
+  Chapel: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e1b2e"/><path d="M32 50 V24 Q50 2 68 24 V50 Z" fill="#312e81" stroke="#cbd5e1" stroke-width="2"/><path d="M38 48 V26 Q50 10 62 26 V48 Z" fill="#6366f1" opacity="0.65"/><line x1="50" y1="12" x2="50" y2="48" stroke="#f8fafc" stroke-width="1.5"/><line x1="36" y1="28" x2="64" y2="28" stroke="#f8fafc" stroke-width="1.5"/><circle cx="50" cy="22" r="4" fill="#fde047"/><path d="M20 48 V38 H24 V48 Z M76 48 V38 H80 V48 Z" fill="#e2e8f0"/><circle cx="22" cy="35" r="3" fill="#fb923c"/><circle cx="78" cy="35" r="3" fill="#fb923c"/></svg>`,
+  Cellar: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#292524"/><path d="M12 54 V22 Q50 -4 88 22 V54 Z" fill="#44403c" stroke="#78716c" stroke-width="2"/><ellipse cx="34" cy="36" rx="13" ry="11" fill="#92400e" stroke="#451a03" stroke-width="2"/><ellipse cx="64" cy="36" rx="13" ry="11" fill="#92400e" stroke="#451a03" stroke-width="2"/><ellipse cx="49" cy="24" rx="11" ry="9" fill="#b45309" stroke="#451a03" stroke-width="2"/><circle cx="34" cy="36" r="3" fill="#451a03"/><circle cx="64" cy="36" r="3" fill="#451a03"/></svg>`,
+  Moat: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#0f294a"/><rect x="0" y="34" width="100" height="20" fill="#0284c7"/><path d="M0 40 Q15 36 30 40 T60 40 T100 40" fill="none" stroke="#bae6fd" stroke-width="1.6"/><rect x="26" y="10" width="48" height="25" fill="#94a3b8" stroke="#334155" stroke-width="1.5"/><rect x="26" y="6" width="9" height="6" fill="#94a3b8"/><rect x="45" y="6" width="10" height="6" fill="#94a3b8"/><rect x="65" y="6" width="9" height="6" fill="#94a3b8"/><path d="M43 35 V23 A7 7 0 0 1 57 23 V35 Z" fill="#1e293b"/></svg>`,
+  Harbinger: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e1b4b"/><polygon points="24,14 26,19 31,19 27,22 28,27 24,24 20,27 21,22 17,19 22,19" fill="#fde047"/><path d="M26 36 L68 20 L76 34 L28 40 Z" fill="#eab308" stroke="#fef08a" stroke-width="1.5"/><ellipse cx="72" cy="27" rx="5" ry="9" fill="#a16207" stroke="#fef08a" stroke-width="1.5"/><path d="M80 18 Q88 27 80 36" fill="none" stroke="#38bdf8" stroke-width="2"/><path d="M85 13 Q95 27 85 41" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.7"/></svg>`,
+  Merchant: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1c2536"/><line x1="50" y1="8" x2="50" y2="46" stroke="#eab308" stroke-width="3"/><rect x="34" y="45" width="32" height="5" rx="2" fill="#ca8a04"/><line x1="22" y1="16" x2="78" y2="16" stroke="#facc15" stroke-width="2.5"/><path d="M22 16 L14 32 H30 Z" fill="none" stroke="#cbd5e1" stroke-width="1.4"/><path d="M78 16 L70 32 H86 Z" fill="none" stroke="#cbd5e1" stroke-width="1.4"/><path d="M13 32 Q22 39 31 32 Z" fill="#eab308"/><path d="M69 32 Q78 39 87 32 Z" fill="#eab308"/><circle cx="78" cy="28" r="5" fill="#e2e8f0" stroke="#475569" stroke-width="1"/></svg>`,
+  Vassal: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#271c19"/><line x1="26" y1="44" x2="74" y2="10" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/><line x1="74" y1="44" x2="26" y2="10" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="27" r="11" fill="#eab308" stroke="#fef08a" stroke-width="2"/><text x="50" y="32" text-anchor="middle" font-size="13" font-weight="800" fill="#422006">+2</text></svg>`,
+  Village: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#60a5fa"/><rect x="0" y="36" width="100" height="18" fill="#4ade80"/><path d="M44 54 Q50 43 56 36 H47 Q40 43 34 54 Z" fill="#d6c5a3"/><rect x="12" y="24" width="22" height="16" fill="#fef3c7" stroke="#78350f" stroke-width="1.3"/><polygon points="9,25 23,13 37,25" fill="#b45309"/><rect x="66" y="24" width="22" height="16" fill="#fef3c7" stroke="#78350f" stroke-width="1.3"/><polygon points="63,25 77,13 91,25" fill="#b45309"/><rect x="40" y="18" width="20" height="18" fill="#fde68a" stroke="#78350f" stroke-width="1.3"/><polygon points="37,19 50,7 63,19" fill="#9a3412"/></svg>`,
+  Workshop: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#2b1e16"/><rect x="18" y="30" width="64" height="6" fill="#b45309"/><rect x="24" y="36" width="6" height="14" fill="#78350f"/><rect x="70" y="36" width="6" height="14" fill="#78350f"/><path d="M30 28 L44 12 L50 17 L36 30 Z" fill="#cbd5e1"/><rect x="56" y="14" width="18" height="8" rx="1" fill="#eab308" stroke="#78350f" stroke-width="1.3"/><line x1="65" y1="22" x2="65" y2="30" stroke="#92400e" stroke-width="3"/></svg>`,
+  Bureaucrat: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#271a2e"/><rect x="30" y="9" width="40" height="36" rx="3" fill="#fef3c7" stroke="#a16207" stroke-width="2"/><line x1="38" y1="18" x2="62" y2="18" stroke="#78350f" stroke-width="2"/><line x1="38" y1="25" x2="58" y2="25" stroke="#78350f" stroke-width="2"/><line x1="38" y1="32" x2="52" y2="32" stroke="#78350f" stroke-width="2"/><circle cx="62" cy="36" r="7" fill="#dc2626" stroke="#fde047" stroke-width="1.5"/></svg>`,
+  Gardens: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#14532d"/><rect x="12" y="10" width="76" height="34" rx="4" fill="#166534" stroke="#4ade80" stroke-width="2"/><path d="M12 27 H88 M50 10 V44" stroke="#bbf7d0" stroke-width="2.5"/><circle cx="50" cy="27" r="7" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.5"/><circle cx="28" cy="18" r="3" fill="#f472b6"/><circle cx="72" cy="18" r="3" fill="#facc15"/><circle cx="28" cy="36" r="3" fill="#facc15"/><circle cx="72" cy="36" r="3" fill="#f472b6"/></svg>`,
+  Militia: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#3b1515"/><path d="M50 8 L70 15 V30 Q70 43 50 48 Q30 43 30 30 V15 Z" fill="#991b1b" stroke="#fde047" stroke-width="2"/><line x1="50" y1="12" x2="50" y2="44" stroke="#fca5a5" stroke-width="2"/><line x1="34" y1="26" x2="66" y2="26" stroke="#fca5a5" stroke-width="2"/><line x1="16" y1="46" x2="30" y2="10" stroke="#e2e8f0" stroke-width="2.5"/><line x1="84" y1="46" x2="70" y2="10" stroke="#e2e8f0" stroke-width="2.5"/></svg>`,
+  Moneylender: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#2c1a0e"/><circle cx="28" cy="27" r="13" fill="#c26b36" stroke="#f0a875" stroke-width="2"/><line x1="20" y1="19" x2="36" y2="35" stroke="#ef4444" stroke-width="3"/><path d="M44 27 H58 M53 21 L60 27 L53 33" fill="none" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/><circle cx="75" cy="27" r="14" fill="#facc15" stroke="#fef08a" stroke-width="2"/><text x="75" y="32" text-anchor="middle" font-size="14" font-weight="800" fill="#713f12">+3</text></svg>`,
+  Poacher: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#0f291e"/><polygon points="16,48 26,16 36,48" fill="#15803d"/><polygon points="68,48 79,14 90,48" fill="#166534"/><path d="M42 10 Q64 27 42 44" fill="none" stroke="#d97706" stroke-width="3"/><line x1="42" y1="10" x2="42" y2="44" stroke="#e2e8f0" stroke-width="1.2"/><line x1="30" y1="27" x2="72" y2="27" stroke="#fef08a" stroke-width="2.2"/><polygon points="75,27 67,23 67,31" fill="#f8fafc"/></svg>`,
+  Remodel: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e293b"/><rect x="14" y="20" width="24" height="24" fill="#94a3b8" stroke="#475569" stroke-width="1.5"/><path d="M42 29 H56 M51 23 L58 29 L51 35" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round"/><rect x="62" y="13" width="26" height="31" fill="#fef08a" stroke="#ca8a04" stroke-width="1.8"/><polygon points="60,14 75,4 90,14" fill="#dc2626"/></svg>`,
+  Smithy: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#2b120c"/><ellipse cx="50" cy="48" rx="40" ry="10" fill="#ea580c" opacity="0.35"/><path d="M24 30 H76 L68 38 H58 L64 47 H36 L42 38 H32 Z" fill="#64748b" stroke="#cbd5e1" stroke-width="1.5"/><rect x="46" y="10" width="16" height="9" rx="1.5" fill="#94a3b8" transform="rotate(-24 54 15)"/><line x1="56" y1="17" x2="74" y2="28" stroke="#b45309" stroke-width="3.5" stroke-linecap="round"/><circle cx="38" cy="20" r="2.2" fill="#fde047"/><circle cx="44" cy="14" r="1.6" fill="#fb923c"/><circle cx="32" cy="24" r="1.5" fill="#fde047"/></svg>`,
+  ThroneRoom: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#31102f"/><rect x="34" y="12" width="32" height="34" rx="3" fill="#ca8a04" stroke="#fef08a" stroke-width="2"/><rect x="40" y="18" width="20" height="20" fill="#991b1b"/><polygon points="36,12 43,4 50,11 57,4 64,12" fill="#fde047"/><text x="50" y="33" text-anchor="middle" font-size="14" font-weight="900" fill="#fef08a">×2</text></svg>`,
+  Bandit: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#18181b"/><ellipse cx="50" cy="28" rx="30" ry="15" fill="#27272a" stroke="#facc15" stroke-width="2"/><ellipse cx="38" cy="27" rx="7" ry="4" fill="#f8fafc"/><ellipse cx="62" cy="27" rx="7" ry="4" fill="#f8fafc"/><circle cx="38" cy="27" r="2.2" fill="#111827"/><circle cx="62" cy="27" r="2.2" fill="#111827"/><circle cx="82" cy="14" r="7" fill="#facc15" stroke="#fef08a" stroke-width="1.5"/></svg>`,
+  CouncilRoom: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e2436"/><ellipse cx="50" cy="30" rx="32" ry="14" fill="#92400e" stroke="#f59e0b" stroke-width="2"/><circle cx="50" cy="11" r="5" fill="#fde68a"/><circle cx="20" cy="22" r="5" fill="#93c5fd"/><circle cx="80" cy="22" r="5" fill="#86efac"/><circle cx="32" cy="46" r="5" fill="#fca5a5"/><circle cx="68" cy="46" r="5" fill="#d8b4fe"/></svg>`,
+  Festival: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e3a8a"/><rect x="0" y="38" width="100" height="16" fill="#16a34a"/><path d="M0 10 Q50 22 100 10" fill="none" stroke="#fef08a" stroke-width="1.5"/><polygon points="10,12 18,14 13,22" fill="#ef4444"/><polygon points="24,15 32,16 28,24" fill="#facc15"/><polygon points="68,16 76,15 72,24" fill="#38bdf8"/><polygon points="82,14 90,12 87,22" fill="#f97316"/><polygon points="28,44 50,16 72,44" fill="#dc2626" stroke="#fef08a" stroke-width="1.4"/><polygon points="39,44 50,16 61,44" fill="#f8fafc"/><path d="M45 44 V33 Q50 28 55 33 V44 Z" fill="#451a03"/><line x1="50" y1="16" x2="50" y2="6" stroke="#fef08a" stroke-width="1.6"/><polygon points="50,6 62,9 50,12" fill="#facc15"/></svg>`,
+  Laboratory: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#0f172a"/><path d="M42 10 H58 V20 L70 44 H30 L42 20 Z" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/><path d="M35 35 L31 43 H69 L65 35 Z" fill="#22c55e"/><circle cx="46" cy="30" r="3" fill="#86efac"/><circle cx="55" cy="24" r="2.2" fill="#4ade80"/><circle cx="50" cy="14" r="2" fill="#bbf7d0"/></svg>`,
+  Library: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#291d14"/><rect x="14" y="10" width="11" height="36" fill="#dc2626" stroke="#7f1d1d"/><rect x="26" y="14" width="10" height="32" fill="#2563eb" stroke="#1e3a8a"/><rect x="37" y="8" width="12" height="38" fill="#16a34a" stroke="#14532d"/><rect x="50" y="13" width="10" height="33" fill="#ca8a04" stroke="#713f12"/><rect x="61" y="10" width="12" height="36" fill="#9333ea" stroke="#581c87"/><rect x="74" y="15" width="12" height="31" fill="#0284c7" stroke="#0c4a6e"/></svg>`,
+  Market: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e293b"/><rect x="14" y="24" width="72" height="24" fill="#78350f"/><rect x="18" y="34" width="64" height="14" fill="#b45309"/><circle cx="32" cy="31" r="5" fill="#ef4444"/><circle cx="44" cy="31" r="5" fill="#facc15"/><circle cx="56" cy="31" r="5" fill="#22c55e"/><circle cx="68" cy="31" r="5" fill="#fb923c"/><path d="M10 10 H90 L86 24 H14 Z" fill="#dc2626"/><rect x="26" y="10" width="12" height="14" fill="#f8fafc"/><rect x="50" y="10" width="12" height="14" fill="#f8fafc"/><rect x="74" y="10" width="12" height="14" fill="#f8fafc"/></svg>`,
+  Mine: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1c1917"/><path d="M22 50 V24 Q50 2 78 24 V50 Z" fill="#0c0a09" stroke="#78716c" stroke-width="3"/><line x1="34" y1="40" x2="66" y2="16" stroke="#a8a29e" stroke-width="3.5" stroke-linecap="round"/><path d="M54 11 Q68 14 70 28" fill="none" stroke="#e2e8f0" stroke-width="3.5"/><circle cx="38" cy="43" r="4" fill="#facc15"/><circle cx="62" cy="44" r="3.5" fill="#cbd5e1"/></svg>`,
+  Sentry: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#0f172a"/><ellipse cx="50" cy="27" rx="34" ry="15" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/><circle cx="50" cy="27" r="10" fill="#0284c7" stroke="#bae6fd" stroke-width="1.8"/><circle cx="50" cy="27" r="4.5" fill="#fde047"/><line x1="10" y1="27" x2="18" y2="27" stroke="#38bdf8" stroke-width="2"/><line x1="82" y1="27" x2="90" y2="27" stroke="#38bdf8" stroke-width="2"/></svg>`,
+  Witch: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e1033"/><ellipse cx="50" cy="42" rx="22" ry="8" fill="#581c87" stroke="#a855f7" stroke-width="1.5"/><polygon points="26,38 50,6 74,38" fill="#3b0764" stroke="#c084fc" stroke-width="1.8"/><ellipse cx="50" cy="38" rx="32" ry="6" fill="#4c1d95" stroke="#c084fc" stroke-width="1.5"/><circle cx="24" cy="16" r="3" fill="#4ade80"/><circle cx="78" cy="18" r="2.5" fill="#4ade80"/><circle cx="70" cy="10" r="2" fill="#a855f7"/></svg>`,
+  Artisan: `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e1b2e"/><polygon points="50,6 72,22 64,46 36,46 28,22" fill="#ca8a04" stroke="#fef08a" stroke-width="2"/><polygon points="50,13 64,24 58,40 42,40 36,24" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.5"/><circle cx="50" cy="27" r="5" fill="#fef08a"/></svg>`
+};
+
+// Legacy 17-card index mapping for RL Pilot & RL Replay tabs
+const LEGACY_CARD_IDS = [
+  'Copper','Silver','Gold','Estate','Duchy','Province','Curse',
+  'Chapel','Cellar','Harbinger','Merchant','Vassal','Village','Poacher','Smithy','Festival','Market'
+];
+const LEGACY_CARD_TEXT = [
+  "+$1","+$2","+$3","1 VP","3 VP","6 VP","−1 VP",
+  "Trash up to 4 cards","+1 Act · Discard→Draw","+1C · +1A · Topdeck",
+  "+1C · +1A · +$1 Silver","+$2 · Discard→Play","+1 Card · +2 Actions",
+  "+1C · +1A · +$1 · Disc","+3 Cards","+2A · +1B · +$2","+1C · +1A · +1B · +$1"
+];
+
+function cardSvg(id) {
+  return CARD_SVGS_BY_ID[id] || `<svg viewBox="0 0 100 54"><rect width="100" height="54" fill="#1e293b"/><text x="50" y="32" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">${escapeHtml(id)}</text></svg>`;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function toggleFgSound() {
+  fgSoundEnabled = !fgSoundEnabled;
+  const btn = document.getElementById('fg-sound-btn');
+  if (btn) {
+    btn.textContent = fgSoundEnabled ? '🔔' : '🔇';
+    btn.classList.toggle('muted', !fgSoundEnabled);
+  }
+}
+
+function playTurnChime() {
+  if (!fgSoundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!fgAudioCtx) fgAudioCtx = new AudioCtx();
+    if (fgAudioCtx.state === 'suspended') fgAudioCtx.resume();
+    const now = fgAudioCtx.currentTime;
+    [523.25, 659.25].forEach((freq, idx) => {
+      const osc = fgAudioCtx.createOscillator();
+      const gain = fgAudioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+      gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.24);
+      osc.connect(gain);
+      gain.connect(fgAudioCtx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.26);
+    });
+  } catch (_) {}
+}
+
+function updateDocumentTitle() {
+  if (activeTab === 'game' && fgSession && fgData && fgData.ready && !fgData.outcome) {
+    const myTurn = fgData.active_seat === fgData.your_seat;
+    const activeName = displaySeatName(fgData.seat_names[fgData.active_seat] || '');
+    document.title = myTurn
+      ? t('titleMyTurn')
+      : t('titleWaiting', { name: activeName });
+  } else {
+    document.title = t('titleBase');
+  }
+}
+
+function showCardHover(cardId, anchorEl) {
+  const popup = document.getElementById('card-hover-popup');
+  const def = cardById[cardId];
+  if (!popup || !def || !anchorEl) return;
+  const typesStr = def.types.map(cardTypeLabel).join(' — ');
+  popup.innerHTML = `
+    <div class="hover-card-box pal-${def.palette}">
+      <div class="hover-card-head">
+        <span class="hover-card-name">${escapeHtml(cardName(cardId))}</span>
+        <span class="coin-orb">${def.cost}</span>
+      </div>
+      <div class="hover-card-art">${cardSvg(cardId)}</div>
+      <div class="hover-card-rules">${escapeHtml(cardFull(cardId))}</div>
+      <div class="hover-card-foot">
+        <span>${escapeHtml(typesStr)}</span>
+        <span>${escapeHtml(cardExpansionLabel(def.expansion))}</span>
+      </div>
+    </div>`;
+
+  const rect = anchorEl.getBoundingClientRect();
+  const pw = 224;
+  const ph = 246;
+  const margin = 12;
+  // Prefer right of card; fall back to left; clamp vertically inside viewport
+  let x = rect.right + margin;
+  if (x + pw > window.innerWidth - 10) {
+    x = rect.left - pw - margin;
+  }
+  if (x < 10) {
+    x = Math.max(10, Math.min(window.innerWidth - pw - 10, rect.left + (rect.width - pw) / 2));
+  }
+  let y = rect.top + (rect.height - ph) / 2;
+  if (rect.top > window.innerHeight * 0.58) {
+    // Card is in bottom hand -> place cleanly above the hand!
+    y = rect.top - ph - 14;
+    x = Math.max(10, Math.min(window.innerWidth - pw - 10, rect.left + (rect.width - pw) / 2));
+  }
+  y = Math.max(10, Math.min(window.innerHeight - ph - 10, y));
+  popup.style.left = `${Math.round(x)}px`;
+  popup.style.top = `${Math.round(y)}px`;
+  popup.classList.add('visible');
+}
+
+function hideCardHover() {
+  const popup = document.getElementById('card-hover-popup');
+  if (popup) popup.classList.remove('visible');
+}
+
+function inspectCard(cardId, anchorEl) {
+  lastInspectedCardId = cardId;
+  if (anchorEl) showCardHover(cardId, anchorEl);
+}
+
+function openRlTools(tab) {
+  document.getElementById('dev-mode-tabs').classList.remove('hidden');
+  switchTab(tab || 'replay');
+}
+
+function exitRlTools() {
+  document.getElementById('dev-mode-tabs').classList.add('hidden');
+  switchTab('game');
+}
+
+function resetFgUiDiffState() {
+  fgPrevData = null;
+  fgShellMeta = null;
+  fgRenderedLogCount = 0;
+  fgLastLogTurnKey = '';
+  fgLastTrayKey = '';
+  fgLastInPlaySig = '';
+  fgLastHandSig = '';
+  fgRecentOppRecap = [];
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  stopAutoPlay();
+  document.getElementById('tab-game').classList.toggle('active', tab === 'game');
+  document.getElementById('tab-pilot').classList.toggle('active', tab === 'pilot');
+  document.getElementById('tab-replay').classList.toggle('active', tab === 'replay');
+  document.getElementById('ctrl-game').classList.toggle('hidden', tab !== 'game');
+  document.getElementById('ctrl-pilot').classList.toggle('hidden', tab !== 'pilot');
+  document.getElementById('ctrl-replay').classList.toggle('hidden', tab !== 'replay');
+  document.getElementById('rep-bar').classList.toggle('hidden', tab !== 'replay' || !replayData);
+  updateDocumentTitle();
+
+  if (tab === 'game') {
+    updateFgTopbar();
+    renderFg();
+  } else if (tab === 'pilot') {
+    fgShellMeta = null;
+    if (playData) renderInteractive();
+    else renderEmptyPrompt('Click <b>New Game</b> above to play against the 17-card RL calibration bots.');
+  } else {
+    fgShellMeta = null;
+    refreshSavedReplays();
+    if (replayData) renderReplay();
+    else renderEmptyPrompt('Click <b>Run</b> for a live RL bot match, load a saved replay, or upload a local JSON file.');
+  }
+}
+
+function renderEmptyPrompt(msg) {
+  document.getElementById('tabletop-root').innerHTML = `
+    <div class="empty-state" style="grid-column: 1 / -1">
+      <h2>Dominion 2E — RL Calibration &amp; Replay Tools</h2>
+      <div>${msg}</div>
+    </div>`;
+}
+
+// ============================================================================
+// General Base Set 2E (2–4P) Room & Tabletop
+// ============================================================================
+
+function saveFgSession(sess) {
+  fgSession = sess;
+  try {
+    if (sess) sessionStorage.setItem(FG_STORAGE_KEY, JSON.stringify(sess));
+    else sessionStorage.removeItem(FG_STORAGE_KEY);
+  } catch (_) {}
+}
+
+function loadSavedFgSession() {
+  try {
+    const raw = sessionStorage.getItem(FG_STORAGE_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    if (p && p.room_code && p.token) return p;
+  } catch (_) {}
+  return null;
+}
+
+function getFgJoinUrl(code) {
+  return `${window.location.origin}/?room=${encodeURIComponent(code)}`;
+}
+
+async function copyTextWithFeedback(text, btn, doneLabel) {
+  const origHtml = btn ? btn.innerHTML : '';
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch (_) {}
+  if (!ok) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      ok = true;
+    } catch (_) {}
+  }
+  if (btn && ok) {
+    btn.textContent = doneLabel || 'Copied!';
+    setTimeout(() => { btn.innerHTML = origHtml; }, 1600);
+  }
+}
+
+function copyFgJoinLink(btn) {
+  if (fgSession) copyTextWithFeedback(getFgJoinUrl(fgSession.room_code), btn, t('linkCopied'));
+}
+
+function copyFgRoomCode(btn) {
+  if (fgSession) copyTextWithFeedback(fgSession.room_code, btn, t('linkCopied'));
+}
+
+function updateFgTopbar() {
+  const idle = document.getElementById('fg-bar-idle');
+  const active = document.getElementById('fg-bar-active');
+  if (!idle || !active) return;
+  if (!fgSession || !fgData) {
+    idle.classList.remove('hidden');
+    active.classList.add('hidden');
+    return;
+  }
+  idle.classList.add('hidden');
+  active.classList.remove('hidden');
+  const codeEl = document.getElementById('fg-bar-code');
+  if (codeEl) codeEl.textContent = fgSession.room_code;
+  const kpEl = document.getElementById('fg-kingdom-pill');
+  if (kpEl) kpEl.textContent = presetLabel(fgData.kingdom_mode, fgData.kingdom_label);
+}
+
+function applyFgState(nextState, allowChime) {
+  const prevState = fgData;
+  const wasReady = !!(prevState && prevState.ready);
+  const prevSeat = prevState ? prevState.your_seat : -1;
+  fgData = nextState;
+
+  const isMyTurnNow = !!(fgData.ready && !fgData.outcome && fgData.active_seat === fgData.your_seat);
+  const turnJustStarted = isMyTurnNow && (!fgLastWasMyTurn || !wasReady || prevSeat !== fgData.your_seat);
+  if (allowChime && turnJustStarted) {
+    playTurnChime();
+  }
+  fgLastWasMyTurn = isMyTurnNow;
+
+  // Update compact recent-opponent-moves recap and trigger supply->opponent flights
+  processOpponentActivity(prevState, fgData);
+
+  updateFgTopbar();
+  updateDocumentTitle();
+  if (activeTab === 'game') {
+    renderFg(prevState, turnJustStarted);
+  }
+  fgPrevData = fgData;
+}
+
+function renderFg(prevState, turnJustStarted) {
+  if (!catalog) {
+    fgShellMeta = null;
+    document.getElementById('tabletop-root').innerHTML = `<div class="empty-state" style="grid-column:1/-1"><h2>${escapeHtml(t('loadingCatalog'))}</h2></div>`;
+    return;
+  }
+  if (!fgSession) {
+    fgShellMeta = null;
+    renderFgLobby();
+    return;
+  }
+  if (!fgData) {
+    fgShellMeta = null;
+    document.getElementById('tabletop-root').innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1">
+        <h2>${escapeHtml(t('reconnecting', { code: fgSession.room_code }))}</h2>
+        <div>${escapeHtml(t('fetchingState'))}</div>
+      </div>`;
+    return;
+  }
+  if (!fgData.ready) {
+    fgShellMeta = null;
+    renderFgWaiting();
+    return;
+  }
+  renderFgTabletop(prevState || fgPrevData, !!turnJustStarted);
+}
+
+// ---- Lobby Form Helpers ----
+function syncLobbyInputsFromDom() {
+  const hn = document.getElementById('fg-host-name');
+  if (hn) lobbyState.hostName = hn.value;
+  const sh = document.getElementById('fg-shuffle');
+  if (sh) lobbyState.shuffleSeats = sh.checked;
+  const sd = document.getElementById('fg-seed');
+  if (sd) lobbyState.seed = sd.value;
+  const jn = document.getElementById('fg-join-name');
+  if (jn) lobbyState.joinName = jn.value;
+  const jc = document.getElementById('fg-join-code');
+  if (jc) lobbyState.joinCode = jc.value;
+}
+
+function applyTablePreset(kind) {
+  syncLobbyInputsFromDom();
+  if (kind === 'solo1') {
+    lobbyState.numPlayers = 2;
+    lobbyState.seatSpecs = ['human', 'bot:tactical', 'bot:big_money_action', 'bot:big_money'];
+  } else if (kind === 'solo3') {
+    lobbyState.numPlayers = 4;
+    lobbyState.seatSpecs = ['human', 'bot:tactical', 'bot:big_money_action', 'bot:big_money'];
+  } else if (kind === '2p') {
+    lobbyState.numPlayers = 2;
+    lobbyState.seatSpecs = ['human', 'human', 'bot:tactical', 'bot:big_money'];
+  } else if (kind === '3p') {
+    lobbyState.numPlayers = 3;
+    lobbyState.seatSpecs = ['human', 'human', 'human', 'bot:tactical'];
+  } else if (kind === '4p') {
+    lobbyState.numPlayers = 4;
+    lobbyState.seatSpecs = ['human', 'human', 'human', 'human'];
+  } else if (kind === '2p2b') {
+    lobbyState.numPlayers = 4;
+    lobbyState.seatSpecs = ['human', 'human', 'bot:tactical', 'bot:big_money_action'];
+  }
+  renderFgLobby();
+}
+
+function setLobbyPlayerCount(n) {
+  syncLobbyInputsFromDom();
+  lobbyState.numPlayers = n;
+  renderFgLobby();
+}
+
+function setLobbySeatSpec(idx, val) {
+  syncLobbyInputsFromDom();
+  lobbyState.seatSpecs[idx] = val;
+  renderFgLobby();
+}
+
+function setLobbyKingdomMode(mode) {
+  syncLobbyInputsFromDom();
+  lobbyState.kingdomMode = mode;
+  renderFgLobby();
+}
+
+function toggleCustomCard(cardId) {
+  syncLobbyInputsFromDom();
+  const idx = lobbyState.customKingdom.indexOf(cardId);
+  if (idx >= 0) {
+    lobbyState.customKingdom.splice(idx, 1);
+  } else if (lobbyState.customKingdom.length < 10) {
+    lobbyState.customKingdom.push(cardId);
+  }
+  renderFgLobby();
+}
+
+function randomizeCustomKingdom() {
+  syncLobbyInputsFromDom();
+  const pool = catalog.cards.filter(c => !['Copper','Silver','Gold','Estate','Duchy','Province','Curse'].includes(c.id)).map(c => c.id);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  lobbyState.customKingdom = pool.slice(0, 10);
+  renderFgLobby();
+}
+
+function renderFgLobby() {
+  hideCardHover();
+  const errBanner = fgLastError
+    ? `<div class="mp-error" style="max-width:740px">${escapeHtml(fgLastError)}</div>`
+    : '';
+
+  // Dedicated zero-clutter Invite Screen when a friend opens /?room=CODE!
+  if (fgPendingRoomCode) {
+    document.getElementById('tabletop-root').innerHTML = `
+      <div class="lobby-wrap" style="justify-content:center">
+        ${errBanner}
+        <div class="invite-card">
+          <h2>${escapeHtml(t('joinGameTitle'))}</h2>
+          <div style="color:var(--muted);font-size:13px">
+            ${escapeHtml(t('roomWord'))} <b style="color:#fde047;letter-spacing:2px;font-family:monospace">${escapeHtml(fgPendingRoomCode)}</b>
+          </div>
+          <input id="fg-join-code" type="hidden" value="${escapeHtml(fgPendingRoomCode)}" />
+          <div class="field-group" style="text-align:left">
+            <label for="fg-join-name">${escapeHtml(t('yourName'))}</label>
+            <input id="fg-join-name" type="text" maxlength="24" placeholder="${escapeHtml(t('enterName'))}" value="${escapeHtml(lobbyState.joinName)}"
+                   onkeydown="if(event.key==='Enter') joinFgRoom()" />
+          </div>
+          <button class="btn-gold" style="padding:10px 16px;font-size:14px" onclick="joinFgRoom()">${escapeHtml(t('joinGame'))}</button>
+          <button type="button" class="subtle-link-btn" onclick="fgPendingRoomCode='';lobbyState.joinCode='';fgLastError='';renderFgLobby()">
+            ${escapeHtml(t('orNewGame'))}
+          </button>
+        </div>
+      </div>`;
+    const jn = document.getElementById('fg-join-name');
+    if (jn) { jn.focus(); jn.select(); }
+    return;
+  }
+
+  const activeSeats = lobbyState.seatSpecs.slice(0, lobbyState.numPlayers);
+  const openHumans = activeSeats.slice(1).filter(s => s === 'human').length;
+
+  const seatRowsHtml = activeSeats.map((spec, idx) => {
+    if (idx === 0) {
+      return `
+        <div class="seat-row">
+          <span class="seat-row-lbl">${escapeHtml(t('you'))}</span>
+          <input id="fg-host-name" type="text" maxlength="24" placeholder="${escapeHtml(t('yourName'))}" value="${escapeHtml(lobbyState.hostName)}" />
+        </div>`;
+    }
+    const opts = [
+      { v: 'human', l: t('inviteFriend') },
+      { v: 'bot:tactical', l: t('bot') },
+      { v: 'bot:big_money', l: t('easyBot') }
+    ];
+    if (showMoreLobbyOpts || spec === 'bot:big_money_action') {
+      opts.splice(2, 0, { v: 'bot:big_money_action', l: t('mediumBot') });
+    }
+    return `
+      <div class="seat-row">
+        <span class="seat-row-lbl">${escapeHtml(t('playerN', { n: idx + 1 }))}</span>
+        <select onchange="setLobbySeatSpec(${idx}, this.value)">
+          ${opts.map(o => `<option value="${o.v}" ${spec === o.v ? 'selected' : ''}>${escapeHtml(o.l)}</option>`).join('')}
+        </select>
+      </div>`;
+  }).join('');
+
+  const presets = catalog.presets.filter(p => showMoreLobbyOpts || p.id !== 'rl_pilot_k1');
+  const kingdomOpts = [
+    ...presets.map(p => `<option value="${p.id}" ${lobbyState.kingdomMode === p.id ? 'selected' : ''}>${escapeHtml(presetLabel(p.id, p.name))}</option>`),
+    `<option value="random" ${lobbyState.kingdomMode === 'random' ? 'selected' : ''}>${escapeHtml(t('random10'))}</option>`,
+    `<option value="custom" ${lobbyState.kingdomMode === 'custom' ? 'selected' : ''}>${escapeHtml(t('custom10'))}</option>`
+  ].join('');
+
+  let customHtml = '';
+  if (lobbyState.kingdomMode === 'custom') {
+    const kingdomCards = catalog.cards.filter(c => !['Copper','Silver','Gold','Estate','Duchy','Province','Curse'].includes(c.id));
+    customHtml = `
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted)">
+        <span>${escapeHtml(t('selectedCount'))} <b style="color:${lobbyState.customKingdom.length === 10 ? '#4ade80' : '#facc15'}">${lobbyState.customKingdom.length} / 10</b></span>
+        <div style="display:flex;gap:6px">
+          <button type="button" onclick="randomizeCustomKingdom()">${escapeHtml(t('randomBtn'))}</button>
+          <button type="button" onclick="syncLobbyInputsFromDom();lobbyState.customKingdom=[];renderFgLobby()">${escapeHtml(t('clearBtn'))}</button>
+        </div>
+      </div>
+      <div class="custom-grid">
+        ${kingdomCards.map(c => {
+          const sel = lobbyState.customKingdom.includes(c.id);
+          return `<button type="button" class="card-pick-chip ${sel ? 'selected' : ''}" title="${escapeHtml(cardFull(c.id))}" onclick="toggleCustomCard('${c.id}')">
+            <span>${escapeHtml(cardName(c.id))}</span><span class="card-pick-cost">$${c.cost}</span>
+          </button>`;
+        }).join('')}
+      </div>`;
+  }
+
+  const moreOptsHtml = showMoreLobbyOpts ? `
+    <div class="more-opts-box">
+      <div class="field-row" style="align-items:center">
+        <div class="field-group">
+          <label for="fg-seed">${escapeHtml(t('gameSeed'))}</label>
+          <input id="fg-seed" type="number" min="0" placeholder="${escapeHtml(t('seedPlaceholder'))}" value="${escapeHtml(lobbyState.seed)}" />
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;margin-top:14px;color:#cbd5e1;font-size:12px;cursor:pointer">
+          <input id="fg-shuffle" type="checkbox" ${lobbyState.shuffleSeats ? 'checked' : ''} />
+          ${escapeHtml(t('randomizeOrder'))}
+        </label>
+      </div>
+    </div>` : '';
+
+  const createLabel = openHumans === 0 ? t('startGame') : t('createRoom');
+
+  document.getElementById('tabletop-root').innerHTML = `
+    <div class="lobby-wrap" style="justify-content:center">
+      <div class="lobby-header">
+        <h2>${escapeHtml(t('playDominion'))}</h2>
+      </div>
+      ${errBanner}
+      <div class="lobby-grid" style="max-width:760px;grid-template-columns:minmax(310px,430px) minmax(240px,295px)">
+        <div class="lobby-card highlight">
+          <h3>${escapeHtml(t('newGame'))}</h3>
+
+          <div class="field-group">
+            <label>${escapeHtml(t('players'))}</label>
+            <div class="quick-chips">
+              ${[2,3,4].map(n => `<button type="button" class="chip-btn ${lobbyState.numPlayers === n ? 'active' : ''}" onclick="setLobbyPlayerCount(${n})">${escapeHtml(t('nPlayers', { n }))}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="seat-rows">${seatRowsHtml}</div>
+
+          <div class="field-group">
+            <label for="fg-kingdom">${escapeHtml(t('cardSet'))}</label>
+            <select id="fg-kingdom" onchange="setLobbyKingdomMode(this.value)">${kingdomOpts}</select>
+          </div>
+          ${customHtml}
+
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <button type="button" class="subtle-link-btn" onclick="syncLobbyInputsFromDom();showMoreLobbyOpts=!showMoreLobbyOpts;renderFgLobby()">
+              ${escapeHtml(showMoreLobbyOpts ? t('hideOpts') : t('moreOpts'))}
+            </button>
+          </div>
+          ${moreOptsHtml}
+
+          <button class="btn-gold" style="padding:10px 16px;font-size:13.5px" onclick="createFgRoom()">${escapeHtml(createLabel)}</button>
+        </div>
+
+        <div class="lobby-card">
+          <h3>${escapeHtml(t('joinRoomTitle'))}</h3>
+          <div class="field-group">
+            <label for="fg-join-code">${escapeHtml(t('roomCode'))}</label>
+            <input id="fg-join-code" class="code-input" type="text" maxlength="8" placeholder="ABC123" value="${escapeHtml(lobbyState.joinCode || '')}"
+                   oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"
+                   onkeydown="if(event.key==='Enter') joinFgRoom()" />
+          </div>
+          <div class="field-group">
+            <label for="fg-join-name">${escapeHtml(t('yourName'))}</label>
+            <input id="fg-join-name" type="text" maxlength="24" placeholder="${escapeHtml(t('playerN', { n: 2 }))}" value="${escapeHtml(lobbyState.joinName)}"
+                   onkeydown="if(event.key==='Enter') joinFgRoom()" />
+          </div>
+          <button class="btn-blue" style="padding:10px 16px;font-size:13.5px" onclick="joinFgRoom()">${escapeHtml(t('join'))}</button>
+        </div>
+      </div>
+
+      <div class="lobby-footer">
+        <button type="button" class="subtle-link-btn" onclick="openRlTools('replay')">${escapeHtml(t('rlToolsLink'))}</button>
+      </div>
+    </div>`;
+}
+
+function renderFgWaiting() {
+  hideCardHover();
+  const code = fgSession.room_code;
+  const openCount = fgData.seats.filter(s => s.controller === 'human' && !s.joined).length;
+
+  const rosterHtml = fgData.seats.map(s => {
+    const isMe = s.seat === fgData.your_seat;
+    let badge = '';
+    if (s.controller.startsWith('bot:')) badge = `<span class="bot-tag">${escapeHtml(t('bot'))}</span>`;
+    else if (s.joined) badge = `<span style="color:#4ade80;font-size:11.5px;font-weight:700">${escapeHtml(isMe ? t('you') : t('ready'))}</span>`;
+    else badge = `<span style="color:#facc15;font-size:11.5px;font-weight:600">${escapeHtml(t('waitingDot'))}</span>`;
+    return `<div class="roster-row">
+      <b>${escapeHtml(displaySeatName(s.name))}</b>
+      ${badge}
+    </div>`;
+  }).join('');
+
+  const hostFillBtn = fgData.is_host
+    ? `<button class="btn-blue" onclick="fillOpenWithBots()">${escapeHtml(t('fillBotsStart', { s: openCount > 1 ? 's' : '' }))}</button>`
+    : '';
+
+  document.getElementById('tabletop-root').innerHTML = `
+    <div class="lobby-wrap" style="justify-content:center">
+      <div class="waiting-card" style="max-width:440px">
+        <h2 style="margin:0;font-family:Georgia,serif;color:#f3e0b5;font-size:20px">${escapeHtml(t('waitingTitle'))}</h2>
+        <div style="font-size:12.5px;color:var(--muted)">${escapeHtml(t('waitingSub'))}</div>
+        <div class="waiting-code">${escapeHtml(code)}</div>
+        <div class="roster-list">${rosterHtml}</div>
+        <div class="waiting-actions">
+          <button class="btn-gold" style="padding:8px 16px" onclick="copyFgJoinLink(this)">${escapeHtml(t('copyInviteLink'))}</button>
+          ${hostFillBtn}
+          <button class="btn-danger" onclick="leaveFgRoom()">${escapeHtml(t('cancel'))}</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ---- Tabletop Rendering for Full Base 2E N-Player Game ----
+
+function countCardsById(list) {
+  const map = new Map();
+  for (const id of list) map.set(id, (map.get(id) || 0) + 1);
+  return [...map.entries()].sort((a, b) => {
+    const da = cardById[a[0]], db = cardById[b[0]];
+    const cat = d => d.types.includes('Action') ? 0 : d.types.includes('Treasure') ? 1 : d.types.includes('Victory') ? 2 : 3;
+    return cat(da) - cat(db) || da.cost - db.cost || da.name.localeCompare(db.name);
+  });
+}
+
+function formatCardMultisetIds(list) {
+  if (!list || list.length === 0) return `(${t('empty')})`;
+  return countCardsById(list).map(([id, cnt]) => {
+    const nm = cardName(id);
+    return cnt > 1 ? `${nm} ×${cnt}` : nm;
+  }).join(', ');
+}
+
+function formatOwnedMap(ownedMap) {
+  const entries = Object.entries(ownedMap || {}).filter(([, cnt]) => cnt > 0);
+  entries.sort((a, b) => (cardById[a[0]]?.cost ?? 0) - (cardById[b[0]]?.cost ?? 0) || a[0].localeCompare(b[0]));
+  return entries.map(([id, cnt]) => `${cardName(id)}×${cnt}`).join(', ');
+}
+
+function renderFgBaseTile(pile, selfOwned, opts) {
+  const def = cardById[pile.card];
+  const cnt = pile.count;
+  const owned = selfOwned[pile.card] || 0;
+  return `
+    <div class="sup-tile base-tile pal-${def.palette} ${cnt === 0 ? 'empty' : ''} ${opts.legal ? 'legal' : ''}"
+         data-supply-card="${pile.card}"
+         onmouseenter="showCardHover('${pile.card}', this)"
+         onmouseleave="hideCardHover()">
+      <span class="sup-count ${cnt === 0 ? 'zero' : ''}">${cnt}</span>
+      <span class="coin-orb pinned">${def.cost}</span>
+      <div class="base-thumb">${cardSvg(pile.card)}</div>
+      <div class="base-info">
+        <div class="base-name">${escapeHtml(cardName(pile.card))}</div>
+        <div class="base-sub">${escapeHtml(cardShort(pile.card))}</div>
+      </div>
+      <span class="sup-owned-tag ${owned > 0 ? '' : 'hidden'}">${owned > 0 ? '×' + owned : ''}</span>
+    </div>`;
+}
+
+function renderFgKingdomTile(pile, selfOwned, opts) {
+  const def = cardById[pile.card];
+  const cnt = pile.count;
+  const owned = selfOwned[pile.card] || 0;
+  return `
+    <div class="sup-tile pal-${def.palette} ${cnt === 0 ? 'empty' : ''} ${opts.legal ? 'legal' : ''}"
+         data-supply-card="${pile.card}"
+         onmouseenter="showCardHover('${pile.card}', this)"
+         onmouseleave="hideCardHover()">
+      <span class="sup-count ${cnt === 0 ? 'zero' : ''}">${cnt}</span>
+      <span class="coin-orb pinned">${def.cost}</span>
+      <div class="k-name">${escapeHtml(cardName(pile.card))}</div>
+      <div class="k-art">${cardSvg(pile.card)}</div>
+      <span class="sup-owned-tag ${owned > 0 ? '' : 'hidden'}">${owned > 0 ? '×' + owned : ''}</span>
+    </div>`;
+}
+
+function renderFgPortraitCard(cardId, opts = {}) {
+  const def = cardById[cardId];
+  const rawShortType = def.types.includes('Attack') ? 'Attack'
+    : def.types.includes('Reaction') ? 'Reaction'
+    : def.types[0];
+  const shortType = cardTypeLabel(rawShortType);
+  const mini = opts.mini ? 'mini' : '';
+  const stacked = opts.count && opts.count > 1 ? 'stacked' : '';
+  const legalCls = opts.legalGold ? 'legal-gold' : (opts.legal ? 'legal' : '');
+  const dimCls = opts.dim ? 'dim-hand' : '';
+  const enterCls = opts.enter ? 'card-enter' : '';
+  const dataAttr = opts.dataAttr || '';
+  const styleAttr = opts.style ? `style="${opts.style}"` : '';
+  const onclick = (opts.legal || opts.legalGold) && opts.clickExpr ? `onclick="${opts.clickExpr}"` : '';
+  let badge = '';
+  if (opts.pileCount !== undefined) {
+    badge = `<span class="pile-count-badge">${opts.pileCount}</span>`;
+  } else if (opts.count && opts.count > 1) {
+    badge = `<span class="mult-badge">×${opts.count}</span>`;
+  }
+  const titleAttr = opts.tooltip ? `title="${escapeHtml(opts.tooltip)}"` : '';
+  return `
+    <div class="p-card ${mini} ${stacked} pal-${def.palette} ${legalCls} ${dimCls} ${enterCls}"
+         ${dataAttr} ${styleAttr}
+         onmouseenter="showCardHover('${cardId}', this)"
+         onmouseleave="hideCardHover()"
+         ${onclick}
+         ${titleAttr}>
+      ${badge}
+      <div class="p-banner">${escapeHtml(cardName(cardId))}</div>
+      <div class="p-art">${cardSvg(cardId)}</div>
+      <div class="p-text">${escapeHtml(cardShort(cardId))}</div>
+      <div class="p-foot">
+        <span class="coin-orb">${def.cost}</span>
+        <span>${escapeHtml(shortType)}</span>
+      </div>
+    </div>`;
+}
+
+function triggerBump(el, cls) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+// Smooth GPU-accelerated card flight animation between two DOM elements
+function flyCard(fromEl, toEl, cardId, opts = {}) {
+  try {
+    if (!fromEl || !toEl || !cardById[cardId]) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const layer = document.getElementById('card-flight-layer');
+    if (!layer) return;
+
+    const r1 = fromEl.getBoundingClientRect();
+    const r2 = toEl.getBoundingClientRect();
+    if (r1.width === 0 || r1.height === 0 || r2.width === 0 || r2.height === 0) return;
+
+    const def = cardById[cardId];
+    const cardW = 82, cardH = 106;
+    const startX = r1.left + (r1.width - cardW) / 2;
+    const startY = r1.top + (r1.height - cardH) / 2;
+    const endX = r2.left + (r2.width - cardW) / 2;
+    const endY = r2.top + (r2.height - cardH) / 2;
+    const midX = (startX + endX) / 2;
+    const midY = Math.min(startY, endY) - 28;
+
+    const ghost = document.createElement('div');
+    ghost.className = `p-card mini pal-${def.palette} flight-card`;
+    ghost.innerHTML = `
+      <div class="p-banner">${escapeHtml(cardName(cardId))}</div>
+      <div class="p-art">${cardSvg(cardId)}</div>
+      <div class="p-text">${escapeHtml(cardShort(cardId))}</div>
+      <div class="p-foot"><span class="coin-orb">${def.cost}</span><span>${escapeHtml(cardTypeLabel(def.types[0]))}</span></div>`;
+    layer.appendChild(ghost);
+
+    const dur = opts.duration || 290;
+    const delay = opts.delay || 0;
+    const anim = ghost.animate([
+      { transform: `translate3d(${startX}px, ${startY}px, 0) scale(1.04) rotate(-2deg)`, opacity: 0.96 },
+      { transform: `translate3d(${midX}px, ${midY}px, 0) scale(1.09) rotate(1.5deg)`, opacity: 1, offset: 0.45 },
+      { transform: `translate3d(${endX}px, ${endY}px, 0) scale(0.72) rotate(0deg)`, opacity: 0.15 }
+    ], {
+      duration: dur,
+      delay,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'forwards'
+    });
+    const cleanup = () => { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); };
+    anim.onfinish = cleanup;
+    anim.oncancel = cleanup;
+    setTimeout(cleanup, dur + delay + 120);
+  } catch (_) {}
+}
+
+function triggerCommandFlight(command, clickedEl) {
+  if (!fgData) return;
+  const inPlayEl = document.getElementById('fg-in-play');
+  const discEl = document.getElementById('fg-discard-pile');
+  const deckEl = document.getElementById('fg-deck-pile');
+  const handEl = document.getElementById('fg-hand');
+  const trashEl = document.getElementById('fg-trash-tile');
+
+  if (command.kind === 'PlayAction' || command.kind === 'PlayTreasure') {
+    const src = clickedEl || document.querySelector(`#fg-hand [data-hand-card="${command.card}"]`);
+    flyCard(src, inPlayEl, command.card, { duration: 250 });
+  } else if (command.kind === 'PlayAllTreasures') {
+    const tNodes = [...document.querySelectorAll('#fg-hand [data-hand-card]')].filter(el => {
+      const cid = el.getAttribute('data-hand-card');
+      return cardById[cid] && cardById[cid].treasure_value > 0;
+    });
+    tNodes.forEach((el, i) => {
+      flyCard(el, inPlayEl, el.getAttribute('data-hand-card'), { duration: 260, delay: i * 45 });
+    });
+  } else if (command.kind === 'BuyCard') {
+    const src = clickedEl || document.querySelector(`[data-supply-card="${command.card}"]`);
+    flyCard(src, discEl, command.card, { duration: 310 });
+  } else if (command.kind === 'ChooseCard' && fgData.prompt) {
+    const p = fgData.prompt;
+    if (p.kind === 'SelectFromSupply') {
+      const src = clickedEl || document.querySelector(`[data-supply-card="${command.card}"]`);
+      const dest = (p.source_card === 'Mine' || p.source_card === 'Artisan') ? handEl : discEl;
+      flyCard(src, dest, command.card, { duration: 310 });
+    } else if (p.kind === 'SelectFromHand') {
+      const src = clickedEl || document.querySelector(`#fg-hand [data-hand-card="${command.card}"]`);
+      let dest = discEl;
+      if (['Chapel', 'Remodel', 'Mine'].includes(p.source_card)) dest = trashEl;
+      else if (p.source_card === 'ThroneRoom') dest = inPlayEl;
+      else if (['Artisan', 'Bureaucrat'].includes(p.source_card)) dest = deckEl;
+      flyCard(src, dest, command.card, { duration: 270 });
+    } else if (p.kind === 'SelectFromZone') {
+      const src = clickedEl || document.querySelector(`#fg-tray [data-zone-card="${command.card}"]`);
+      const dest = p.source_card === 'Bandit' ? trashEl : deckEl;
+      flyCard(src, dest, command.card, { duration: 270 });
+    }
+  }
+}
+
+function findCardIdByName(nameStr) {
+  if (!catalog) return null;
+  const hit = catalog.cards.find(c => c.name === nameStr);
+  return hit ? hit.id : null;
+}
+
+function processOpponentActivity(prev, next) {
+  if (!prev || !next || !next.ready || prev.room_code !== next.room_code) {
+    fgRecentOppRecap = [];
+    return;
+  }
+  if (next.event_log.length < prev.event_log.length) {
+    // Rematch reset
+    fgRecentOppRecap = [];
+    return;
+  }
+  if (next.event_log.length === prev.event_log.length) return;
+
+  const delta = next.event_log.slice(prev.event_log.length);
+  const oppEvents = delta.filter(e => e.actor !== null && e.actor !== undefined && e.actor !== next.your_seat);
+  if (oppEvents.length === 0) {
+    // Player took their own action -> clear previous opponent recap cleanly
+    fgRecentOppRecap = [];
+    return;
+  }
+
+  // Group salient opponent moves (buys, gains, action plays, moat blocks, attacks) for a crisp recap strip
+  const bySeat = new Map();
+  const flights = [];
+  for (const e of oppEvents) {
+    const clean = e.text.replace(/^P\d+\s+/, '');
+    if (clean.startsWith('ends ') || (clean.startsWith('plays ') && clean.includes('(+$'))) {
+      continue;
+    }
+    const mBuy = clean.match(/^(buys|gains)\s+([A-Z][A-Za-z ]+?)(?:\s+(?:to hand|onto|via)|\s+\(|$)/);
+    if (mBuy) {
+      const cid = findCardIdByName(mBuy[2].trim());
+      if (cid) flights.push({ seat: e.actor, card: cid });
+    }
+    if (!bySeat.has(e.actor)) bySeat.set(e.actor, []);
+    const arr = bySeat.get(e.actor);
+    if (arr.length < 3) arr.push(clean);
+  }
+
+  fgRecentOppRecap = [...bySeat.entries()].map(([seat, items]) => ({
+    seat,
+    name: next.seat_names[seat] || ('P' + seat),
+    items
+  }));
+
+  // Schedule supply -> opponent flights cleanly staggered after user's own flight lands
+  if (flights.length > 0 && activeTab === 'game') {
+    const hadMyMove = delta.some(e => e.actor === next.your_seat);
+    const baseDelay = hadMyMove ? 150 : 30;
+    setTimeout(() => {
+      flights.slice(0, 6).forEach((f, idx) => {
+        const src = document.querySelector(`[data-supply-card="${f.card}"]`);
+        const dst = document.querySelector(`[data-opp-seat="${f.seat}"]`);
+        flyCard(src, dst, f.card, { duration: 360, delay: baseDelay + idx * 115 });
+      });
+    }, 25);
+  }
+}
+
+function replaceSeatTags(text, seatNames) {
+  return escapeHtml(text).replace(/\bP([0-5])\b/g, (_, idxStr) => {
+    const idx = parseInt(idxStr, 10);
+    return `<b>${escapeHtml(displaySeatName(seatNames[idx] ?? ('P' + idx)))}</b>`;
+  });
+}
+
+function colorizeFgLogText(text, seatNames) {
+  const localized = localizeLogRawText(text);
+  let out = replaceSeatTags(localized, seatNames);
+  if (!catalog) return out;
+  const entries = catalog.cards.map(d => ({
+    label: cardName(d.id),
+    cls: d.types.includes('Attack') ? 'Attack' : d.types.includes('Reaction') ? 'Reaction' : d.types[0]
+  })).sort((a, b) => b.label.length - a.label.length);
+  const clsByLabel = Object.fromEntries(entries.map(e => [e.label, e.cls]));
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = entries.map(e => esc(e.label)).join('|');
+  const rx = currentLang === 'ja' ? new RegExp(pattern, 'g') : new RegExp(`\\b(?:${pattern})\\b`, 'g');
+  // Single-pass replace only outside HTML tags
+  return out.replace(/(<[^>]+>)|([^<]+)/g, (_, tag, txt) => {
+    if (tag) return tag;
+    return txt.replace(rx, m => `<span class="c-tag c-${clsByLabel[m] || 'Action'}">${m}</span>`);
+  });
+}
+
+function renderFgLog(entries, seatNames) {
+  if (!entries || entries.length === 0) {
+    return '<div style="color:var(--muted);padding:6px">Game started — waiting for first move.</div>';
+  }
+  let html = '';
+  let lastTurnKey = '';
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    const actor = e.actor !== null && e.actor !== undefined ? e.actor : -1;
+    const key = `${e.turn}-${actor}`;
+    if (actor >= 0 && key !== lastTurnKey) {
+      html += `<div class="log-turn-hdr">Turn ${e.turn} — ${escapeHtml(seatNames[actor] || ('P' + actor))}</div>`;
+      lastTurnKey = key;
+    }
+    const body = colorizeFgLogText(e.text, seatNames);
+    const isLatest = i === entries.length - 1;
+    html += `<div class="log-entry ${isLatest ? 'active' : ''}">${body}</div>`;
+  }
+  return html;
+}
+
+function computeHandTreasurePreview(hand, merchantBonus, alreadyPlayedSilver) {
+  let coins = 0;
+  let hasSilver = false;
+  let count = 0;
+  for (const id of hand) {
+    const d = cardById[id];
+    if (d && d.treasure_value > 0) {
+      coins += d.treasure_value;
+      count += 1;
+      if (id === 'Silver') hasSilver = true;
+    }
+  }
+  if (hasSilver && !alreadyPlayedSilver && merchantBonus > 0) {
+    coins += merchantBonus;
+  }
+  return { count, coins };
+}
+
+function setFgSidebarTab(tab) {
+  fgSidebarTab = tab;
+  const logBtn = document.getElementById('sb-tab-log');
+  const deckBtn = document.getElementById('sb-tab-decks');
+  const logBox = document.getElementById('fg-log-box');
+  const deckBox = document.getElementById('fg-decks-panel');
+  if (logBtn) logBtn.classList.toggle('active', tab === 'log');
+  if (deckBtn) deckBtn.classList.toggle('active', tab === 'decks');
+  if (logBox) logBox.classList.toggle('hidden', tab !== 'log');
+  if (deckBox) deckBox.classList.toggle('hidden', tab !== 'decks');
+}
+
+function ensureFgTabletopShell(d) {
+  const kingdomKey = d.supply.filter(p => !p.is_basic).map(p => p.card).join(',');
+  const mountedEl = document.getElementById('fg-tabletop-mounted');
+  if (
+    mountedEl &&
+    fgShellMeta &&
+    fgShellMeta.room_code === d.room_code &&
+    fgShellMeta.num_players === d.num_players &&
+    fgShellMeta.your_seat === d.your_seat &&
+    fgShellMeta.kingdom_key === kingdomKey
+  ) {
+    return false; // already mounted; patch incrementally!
+  }
+
+  fgShellMeta = {
+    room_code: d.room_code,
+    num_players: d.num_players,
+    your_seat: d.your_seat,
+    kingdom_key: kingdomKey
+  };
+  fgRenderedLogCount = 0;
+  fgLastLogTurnKey = '';
+  fgLastTrayKey = '';
+  fgLastInPlaySig = '';
+  fgLastHandSig = '';
+
+  const selfSeat = d.your_seat;
+  const selfP = d.players[selfSeat];
+  const supplyByCard = Object.fromEntries(d.supply.map(p => [p.card, p]));
+
+  const oppSeats = [];
+  for (let off = 1; off < d.num_players; off++) {
+    oppSeats.push((selfSeat + off) % d.num_players);
+  }
+  const oppGridHtml = oppSeats.map(seat => {
+    const info = d.seats[seat];
+    const isBot = info.controller.startsWith('bot:');
+    const dispName = displaySeatName(info.name);
+    return `
+      <div class="opp-strip" data-opp-seat="${seat}">
+        <div class="player-ident">
+          <span class="opp-status-slot"></span>
+          <span class="player-name-lbl" title="${escapeHtml(dispName)}">${escapeHtml(dispName)}</span>
+          ${isBot ? `<span class="bot-tag">${escapeHtml(t('bot'))}</span>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="opp-hand-sub"></span>
+          <span class="vp-shield opp-vp">${escapeHtml(t('vpShort', { n: 3 }))}</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  const baseOrder = ['Province', 'Gold', 'Duchy', 'Silver', 'Estate', 'Copper', 'Curse'];
+  let baseHtml = baseOrder.map(cid => {
+    const pile = supplyByCard[cid];
+    return pile ? renderFgBaseTile(pile, selfP.owned_counts, { legal: false }) : '';
+  }).join('');
+  baseHtml += `
+    <div id="fg-trash-tile" class="trash-tile" title="${escapeHtml(t('trash'))}">
+      <div id="fg-trash-cnt" class="trash-cnt">0</div>
+      <div class="trash-lbl"><b>${escapeHtml(t('trash'))}</b><br/><span id="fg-trash-last" style="color:var(--muted);font-size:9.5px">${escapeHtml(t('empty'))}</span></div>
+    </div>`;
+
+  const kingdomPiles = d.supply.filter(p => !p.is_basic);
+  const kingdomHtml = kingdomPiles.map(pile =>
+    renderFgKingdomTile(pile, selfP.owned_counts, { legal: false })
+  ).join('');
+
+  document.getElementById('tabletop-root').innerHTML = `
+    <div id="fg-tabletop-mounted" class="board-col fg-board">
+      <div id="fg-opp-grid" class="opp-grid">${oppGridHtml}</div>
+
+      <div class="supply-area">
+        <div id="fg-base-supply" class="base-supply">${baseHtml}</div>
+        <div id="fg-kingdom-supply" class="kingdom-supply">${kingdomHtml}</div>
+      </div>
+
+      <div class="play-mat">
+        <div id="fg-mat-header" class="mat-header"></div>
+        <div id="fg-recap-bar" class="recap-bar hidden"></div>
+        <div id="fg-tray"></div>
+        <div id="fg-in-play" class="mat-cards"></div>
+      </div>
+
+      <div id="fg-prompt-bar" class="prompt-bar">
+        <div class="resources">
+          <span id="fg-res-summary" class="res-inline"></span>
+          <span id="fg-prompt-msg" class="prompt-msg"></span>
+        </div>
+        <div id="fg-prompt-btns" class="prompt-btns"></div>
+      </div>
+
+      <div class="player-dock">
+        <div class="pile-cluster">
+          <div id="fg-deck-pile"></div>
+          <div id="fg-discard-pile"></div>
+        </div>
+        <div id="fg-hand" class="hand-fan"></div>
+        <div id="fg-self-badge" class="self-badge"></div>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="sb-head">
+        <div class="sb-tabs">
+          <button id="sb-tab-log" class="sb-tab ${fgSidebarTab === 'log' ? 'active' : ''}" onclick="setFgSidebarTab('log')">${escapeHtml(t('gameLog'))}</button>
+          <button id="sb-tab-decks" class="sb-tab ${fgSidebarTab === 'decks' ? 'active' : ''}" onclick="setFgSidebarTab('decks')">${escapeHtml(t('decks'))}</button>
+        </div>
+        <span id="fg-turn-mini" style="color:var(--muted);font-weight:600;font-size:11px">${escapeHtml(t('turnN', { n: 1 }))}</span>
+      </div>
+      <div id="fg-log-box" class="log-scroll ${fgSidebarTab === 'log' ? '' : 'hidden'}"></div>
+      <div id="fg-decks-panel" class="sb-panel-scroll ${fgSidebarTab === 'decks' ? '' : 'hidden'}">
+        <div id="fg-decks-box"></div>
+      </div>
+    </aside>`;
+
+  return true;
+}
+
+function renderFgTabletop(prev, turnJustStarted) {
+  const d = fgData;
+  const freshlyMounted = ensureFgTabletopShell(d);
+  const selfSeat = d.your_seat;
+  const selfP = d.players[selfSeat];
+  const prompt = d.prompt;
+  const isMyDecision = !d.outcome && d.active_seat === selfSeat && !!prompt;
+  const prevSupplyMap = prev ? Object.fromEntries(prev.supply.map(p => [p.card, p.count])) : null;
+
+  // Compute legal sets from typed DecisionPrompt
+  const legalBuySet = new Set();
+  const legalSupplyChooseSet = new Set();
+  const legalHandActionSet = new Set();
+  const legalHandTreasureSet = new Set();
+  const legalHandChooseSet = new Set();
+
+  if (isMyDecision) {
+    if (prompt.kind === 'ActionPhase') {
+      prompt.playable_actions.forEach(c => legalHandActionSet.add(c));
+    } else if (prompt.kind === 'BuyPhase') {
+      prompt.playable_treasures.forEach(c => legalHandTreasureSet.add(c));
+      prompt.buyable_supply.forEach(c => legalBuySet.add(c));
+    } else if (prompt.kind === 'SelectFromHand') {
+      prompt.eligible_cards.forEach(c => legalHandChooseSet.add(c));
+    } else if (prompt.kind === 'SelectFromSupply') {
+      prompt.eligible_cards.forEach(c => legalSupplyChooseSet.add(c));
+    }
+  }
+
+  // 1. Patch Opponents in-place (clean minimal player chips; full zone stats on hover)
+  const oppSeats = [];
+  for (let off = 1; off < d.num_players; off++) oppSeats.push((selfSeat + off) % d.num_players);
+  for (const seat of oppSeats) {
+    const el = document.querySelector(`[data-opp-seat="${seat}"]`);
+    if (!el) continue;
+    const p = d.players[seat];
+    const prevP = prev && prev.players ? prev.players[seat] : null;
+    const info = d.seats[seat];
+    const isActive = !d.outcome && d.active_seat === seat;
+    const isTurnOwner = !d.outcome && d.turn_player === seat;
+    const isBot = info.controller.startsWith('bot:');
+    el.classList.toggle('active-turn', isActive);
+    el.classList.toggle('turn-owner', isTurnOwner);
+    const discTop = p.discard_top ? cardName(p.discard_top) : t('empty');
+    el.title = `${displaySeatName(info.name)} — ${t('inHand', { n: p.hand_count })} · ${t('deck')}: ${p.draw_count} · ${t('discard')}: ${p.discard_count} (${discTop}) · ${t('cardsCount', { n: p.total_cards })}`;
+    const statusSlot = el.querySelector('.opp-status-slot');
+    if (statusSlot) {
+      statusSlot.innerHTML = isActive
+        ? '<span class="turn-dot"></span>'
+        : (!isBot ? `<span class="conn-dot ${info.online ? 'online' : 'offline'}"></span>` : '');
+    }
+    const vpEl = el.querySelector('.opp-vp');
+    if (vpEl) {
+      const nextVp = t('vpShort', { n: p.vp });
+      if (vpEl.textContent !== nextVp) {
+        vpEl.textContent = nextVp;
+        if (prevP && prevP.vp !== p.vp) triggerBump(vpEl, 'count-bump');
+      }
+    }
+    const subEl = el.querySelector('.opp-hand-sub');
+    if (subEl) subEl.textContent = t('inHand', { n: p.hand_count });
+  }
+
+  // 2. Patch Supply Tiles in-place (preserves all 17 SVG DOM nodes!)
+  for (const pile of d.supply) {
+    const cid = pile.card;
+    const tile = document.querySelector(`[data-supply-card="${cid}"]`);
+    if (!tile) continue;
+    const owned = selfP.owned_counts[cid] || 0;
+    const isBuy = legalBuySet.has(cid);
+    const isChoose = legalSupplyChooseSet.has(cid);
+    const legal = isBuy || isChoose;
+
+    tile.classList.toggle('empty', pile.count === 0);
+    tile.classList.toggle('legal', legal);
+
+    const cntEl = tile.querySelector('.sup-count');
+    if (cntEl) {
+      cntEl.classList.toggle('zero', pile.count === 0);
+      if (cntEl.textContent !== String(pile.count)) {
+        cntEl.textContent = String(pile.count);
+        if (prevSupplyMap && prevSupplyMap[cid] !== undefined && prevSupplyMap[cid] !== pile.count) {
+          triggerBump(cntEl, 'count-bump');
+        }
+      }
+    }
+    const ownEl = tile.querySelector('.sup-owned-tag');
+    if (ownEl) {
+      ownEl.classList.toggle('hidden', owned === 0);
+      ownEl.textContent = owned > 0 ? `×${owned}` : '';
+    }
+
+    if (isBuy) {
+      tile.onclick = () => sendFgCommand({ kind: 'BuyCard', card: cid }, tile);
+    } else if (isChoose) {
+      tile.onclick = () => sendFgCommand({ kind: 'ChooseCard', card: cid }, tile);
+    } else {
+      tile.onclick = null;
+    }
+  }
+
+  // Patch Trash Tile
+  const trashCntEl = document.getElementById('fg-trash-cnt');
+  if (trashCntEl) {
+    if (trashCntEl.textContent !== String(d.trash.length)) {
+      trashCntEl.textContent = String(d.trash.length);
+      if (prev && prev.trash.length !== d.trash.length) triggerBump(trashCntEl, 'count-bump');
+    }
+    document.getElementById('fg-trash-last').textContent =
+      d.trash.length > 0 ? cardName(d.trash[d.trash.length - 1]) : t('empty');
+    document.getElementById('fg-trash-tile').title =
+      d.trash.length > 0 ? `${t('trash')}: ` + formatCardMultisetIds(d.trash) : `${t('trash')}: ${t('empty')}`;
+  }
+
+  // 3. Patch Play Mat Header, Recap Bar, Pending Tray & In-Play Cards
+  const turnP = d.players[d.turn_player];
+  const turnName = escapeHtml(displaySeatName(d.seat_names[d.turn_player]));
+  const emptyPiles = d.supply.filter(p => p.count === 0).length;
+  const matHdr = document.getElementById('fg-mat-header');
+  matHdr.innerHTML = turnP.in_play.length > 0
+    ? `<span>${escapeHtml(t('playedBy', { name: displaySeatName(d.seat_names[d.turn_player]) }))}</span><span>${escapeHtml(t('emptyPiles', { n: emptyPiles, max: d.empty_piles_to_end }))}</span>`
+    : `<span style="opacity:0.65">${escapeHtml(t('hoverTip'))}</span><span>${escapeHtml(t('emptyPiles', { n: emptyPiles, max: d.empty_piles_to_end }))}</span>`;
+
+  const recapEl = document.getElementById('fg-recap-bar');
+  if (fgRecentOppRecap.length > 0 && !d.outcome) {
+    recapEl.classList.remove('hidden');
+    recapEl.innerHTML = `<span class="recap-lbl">${escapeHtml(t('recent'))}</span>` + fgRecentOppRecap.map(r => {
+      const text = r.items.map(s => colorizeFgLogText(s, d.seat_names)).join(' / ');
+      return `<span class="recap-item"><b>${escapeHtml(displaySeatName(r.name))}</b> ${text}</span>`;
+    }).join('');
+  } else {
+    recapEl.classList.add('hidden');
+    recapEl.innerHTML = '';
+  }
+
+  // Tray (only rebuild when prompt/outcome changes so hover/animations never flicker!)
+  const trayKey = d.outcome
+    ? 'over:' + JSON.stringify(d.outcome.standings)
+    : (isMyDecision && (prompt.kind === 'SelectFromZone' || prompt.kind === 'ChooseOption')
+      ? JSON.stringify(prompt)
+      : '');
+  if (trayKey !== fgLastTrayKey || freshlyMounted) {
+    fgLastTrayKey = trayKey;
+    const trayEl = document.getElementById('fg-tray');
+    if (d.outcome) {
+      const rowsHtml = d.outcome.standings.map(s => {
+        const isWin = d.outcome.winners.includes(s.seat);
+        return `<div class="standings-row ${isWin ? 'winner' : ''}">
+          <b style="min-width:26px;color:${isWin ? '#fde047' : '#94a3b8'}">#${s.rank}</b>
+          <b style="flex:1">${escapeHtml(displaySeatName(d.seat_names[s.seat]))}</b>
+          <span class="vp-shield">${escapeHtml(t('vpShort', { n: s.vp }))}</span>
+          <span style="color:var(--muted);font-size:11px">${escapeHtml(t('turnsSuffix', { n: s.turns_taken }))}</span>
+        </div>`;
+      }).join('');
+      const winNames = d.outcome.winners.map(s => displaySeatName(d.seat_names[s])).join(' & ');
+      const headline = d.outcome.truncated
+        ? t('capHeading')
+        : (d.outcome.winners.length > 1 ? t('sharedVictoryHeading', { names: winNames }) : t('victoryHeading', { names: winNames }));
+      trayEl.innerHTML = `<div class="standings-card tray-enter"><div class="standings-title">${escapeHtml(headline)}</div>${rowsHtml}</div>`;
+    } else if (isMyDecision && prompt.kind === 'SelectFromZone') {
+      const elig = new Set(prompt.eligible_cards);
+      const zoneCardsHtml = countCardsById(prompt.cards).map(([cid, cnt]) =>
+        renderFgPortraitCard(cid, {
+          mini: true,
+          count: cnt,
+          legal: elig.has(cid),
+          dataAttr: `data-zone-card="${cid}"`,
+          clickExpr: `sendFgCommand({kind:'ChooseCard',card:'${cid}'}, this)`
+        })
+      ).join('');
+      trayEl.innerHTML = `
+        <div class="pending-tray tray-enter">
+          <div class="pending-tray-title">${localizePromptMessage(prompt.message, d.seat_names)}</div>
+          <div class="mat-cards" style="width:100%">${zoneCardsHtml}</div>
+        </div>`;
+    } else if (isMyDecision && prompt.kind === 'ChooseOption') {
+      const isReaction = prompt.source_card === 'Moat';
+      const focalHtml = (prompt.focal_cards || []).map((cid, idx) => {
+        let tag = '';
+        if (prompt.source_card === 'Sentry' && prompt.focal_cards.length === 2 && !prompt.message.includes('ON TOP')) {
+          tag = idx === 0 ? `<span class="focal-tag">${escapeHtml(t('decidingNow'))}</span>` : `<span class="focal-tag secondary">${escapeHtml(t('nextCard'))}</span>`;
+        }
+        return `<div class="focal-slot">${tag}${renderFgPortraitCard(cid, { mini: true })}</div>`;
+      }).join('');
+      const btnsHtml = prompt.options.map(opt => {
+        const cls = opt.style === 'green' ? 'btn-green' : opt.style === 'gold' ? 'btn-gold' : opt.style === 'red' ? 'btn-red' : 'btn-blue';
+        return `<button class="${cls}" onclick="sendFgCommand({kind:'ChooseOption',index:${opt.index}}, this)">${escapeHtml(localizeOptionLabel(opt.label))}</button>`;
+      }).join('');
+      trayEl.innerHTML = `
+        <div class="pending-tray tray-enter ${isReaction ? 'reaction' : ''}">
+          <div class="focal-wrap">${focalHtml}</div>
+          <div style="display:flex;flex-direction:column;gap:7px;flex:1;min-width:210px">
+            <div class="pending-tray-title">${localizePromptMessage(prompt.message, d.seat_names)}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">${btnsHtml}</div>
+          </div>
+        </div>`;
+    } else {
+      trayEl.innerHTML = '';
+    }
+  }
+
+  // In-Play cards (animate newly played stacks!)
+  const inPlayCounts = countCardsById(turnP.in_play);
+  const inPlaySig = `${d.turn_player}:` + inPlayCounts.map(([c, n]) => `${c}=${n}`).join(',');
+  if (inPlaySig !== fgLastInPlaySig || freshlyMounted) {
+    const prevInPlayMap = new Map(
+      prev && prev.players && prev.turn_player === d.turn_player
+        ? countCardsById(prev.players[prev.turn_player].in_play)
+        : []
+    );
+    fgLastInPlaySig = inPlaySig;
+    const inPlayEl = document.getElementById('fg-in-play');
+    inPlayEl.innerHTML = inPlayCounts.length > 0
+      ? inPlayCounts.map(([cid, cnt]) => {
+          const isNew = !freshlyMounted && (prevInPlayMap.get(cid) || 0) < cnt;
+          return renderFgPortraitCard(cid, { mini: true, count: cnt, enter: isNew });
+        }).join('')
+      : '';
+  }
+
+  // 4. Patch Prompt Bar & Clean Inline Resources
+  const promptBarEl = document.getElementById('fg-prompt-bar');
+  const resEl = document.getElementById('fg-res-summary');
+  if (resEl) {
+    const parts = [];
+    if (d.phase === 'Action' || d.actions > 0) {
+      parts.push(`<span class="r-act">${escapeHtml(t('actionCount', { n: d.actions, s: d.actions === 1 ? '' : 's' }))}</span>`);
+    }
+    parts.push(`<span class="r-buy">${escapeHtml(t('buyCount', { n: d.buys, s: d.buys === 1 ? '' : 's' }))}</span>`);
+    parts.push(`<span class="r-coin">$${d.coins}</span>`);
+    if (d.merchant_bonus > 0) {
+      parts.push(`<span style="color:#cbd5e1;font-size:11px">${escapeHtml(t('onSilver', { n: d.merchant_bonus }))}</span>`);
+    }
+    const nextResHtml = parts.join('<span style="opacity:0.35">·</span>');
+    if (resEl.innerHTML !== nextResHtml) {
+      resEl.innerHTML = nextResHtml;
+      if (prev && (prev.actions !== d.actions || prev.buys !== d.buys || prev.coins !== d.coins)) {
+        triggerBump(resEl, 'val-pop');
+      }
+    }
+  }
+
+  let promptMsg = '', promptClass = '', promptBarCls = '', promptBtnsHtml = '';
+
+  if (d.outcome) {
+    promptClass = 'over';
+    const winNames = d.outcome.winners.map(s => displaySeatName(d.seat_names[s])).join(' & ');
+    promptMsg = escapeHtml(d.outcome.truncated ? t('gameOverCap') : t('wonMsg', { names: winNames }));
+    const myVote = d.rematch_votes[selfSeat];
+    const waitingHumans = d.seats.filter(s => s.controller === 'human' && !d.rematch_votes[s.seat]).length;
+    if (myVote) {
+      promptBtnsHtml = `<button disabled>${escapeHtml(t('waitingOnPlayers', { n: waitingHumans, s: waitingHumans > 1 ? 's' : '' }))}</button>`;
+    } else {
+      const anyOtherVoted = d.rematch_votes.some((v, i) => v && i !== selfSeat && d.seats[i].controller === 'human');
+      promptBtnsHtml = anyOtherVoted
+        ? `<button class="btn-green" onclick="requestFgRematch()">${escapeHtml(t('acceptRematch'))}</button>`
+        : `<button class="btn-gold" onclick="requestFgRematch()">${escapeHtml(t('playAgain'))}</button>`;
+    }
+  } else if (!isMyDecision) {
+    promptBarCls = 'opp-turn';
+    const actName = escapeHtml(displaySeatName(d.seat_names[d.active_seat]));
+    const detail = localizePublicPending(d.public_pending_label);
+    promptMsg = t('waitingForPlayer', { name: actName, detail });
+  } else {
+    promptBarCls = 'your-turn';
+    if (prompt.kind === 'ActionPhase') {
+      promptMsg = escapeHtml(t('actionPrompt'));
+      promptBtnsHtml = `<button class="btn-blue" onclick="sendFgCommand({kind:'EndActions'}, this)">${escapeHtml(t('endActions'))}</button>`;
+    } else if (prompt.kind === 'BuyPhase') {
+      const tPrev = computeHandTreasurePreview(selfP.hand, d.merchant_bonus, !!d.silver_played_this_turn);
+      const canPlayTreas = prompt.playable_treasures.length > 0;
+      promptMsg = escapeHtml(canPlayTreas ? t('buyPromptTreasures') : t('buyPromptNoTreasures'));
+      if (canPlayTreas) {
+        promptBtnsHtml += `<button class="btn-gold" onclick="sendFgCommand({kind:'PlayAllTreasures'}, this)">${escapeHtml(t('playTreasuresBtn', { n: tPrev.coins }))}</button>`;
+      }
+      promptBtnsHtml += `<button class="btn-blue" onclick="sendFgCommand({kind:'EndBuys'}, this)">${escapeHtml(t('endTurn'))}</button>`;
+    } else if (prompt.kind === 'SelectFromHand' || prompt.kind === 'SelectFromSupply' || prompt.kind === 'SelectFromZone') {
+      promptClass = 'pending';
+      promptMsg = localizePromptMessage(prompt.message, d.seat_names);
+      if (prompt.can_pass) {
+        promptBtnsHtml = `<button class="btn-blue" onclick="sendFgCommand({kind:'Pass'}, this)">${escapeHtml(localizePassLabel(prompt.pass_label))}</button>`;
+      }
+    } else if (prompt.kind === 'ChooseOption') {
+      promptClass = 'pending';
+      promptMsg = escapeHtml(t('chooseOptionAbove'));
+    }
+  }
+
+  promptBarEl.className = `prompt-bar ${promptBarCls}`;
+  if (turnJustStarted) triggerBump(promptBarEl, 'turn-just-started');
+  const msgEl = document.getElementById('fg-prompt-msg');
+  msgEl.className = `prompt-msg ${promptClass}`;
+  msgEl.innerHTML = promptMsg;
+  document.getElementById('fg-prompt-btns').innerHTML = promptBtnsHtml;
+
+  // 5. Patch Deck, Discard, Fanned Hand & Self Badge
+  let knownTopTip = '';
+  if (selfP.known_top_count > 0) {
+    const tops = [];
+    for (let k = 0; k < selfP.known_top_count && k < selfP.draw.length; k++) {
+      const cid = selfP.draw[selfP.draw.length - 1 - k];
+      tops.push(cardName(cid));
+    }
+    knownTopTip = ` | ${tops.join(' → ')}`;
+  }
+  const deckTooltip = `${t('deck')} (${selfP.draw_count}): ${formatCardMultisetIds(selfP.draw)}${knownTopTip}`;
+  const discTooltip = `${t('discard')} (${selfP.discard_count}): ${formatCardMultisetIds(selfP.discard)}`;
+  document.getElementById('fg-deck-pile').innerHTML = renderDeckBack(
+    t('deck'), selfP.draw_count, selfP.known_top_count > 0 ? t('nKnown', { n: selfP.known_top_count }) : '', deckTooltip
+  );
+  document.getElementById('fg-discard-pile').innerHTML = selfP.discard_top
+    ? renderFgPortraitCard(selfP.discard_top, { mini: true, pileCount: selfP.discard_count, tooltip: discTooltip })
+    : renderDeckBack(t('discard'), 0, '', discTooltip);
+
+  // Fanned Hand with gentle arc & adaptive overlap on large hands
+  const handCounts = countCardsById(selfP.hand);
+  const handLegalSig = handCounts.map(([cid, cnt]) => {
+    const mode = legalHandActionSet.has(cid) ? 'A' : legalHandTreasureSet.has(cid) ? 'T' : legalHandChooseSet.has(cid) ? 'C' : 'N';
+    return `${cid}=${cnt}:${mode}`;
+  }).join(',');
+  const hasAnyHandLegal = legalHandActionSet.size > 0 || legalHandTreasureSet.size > 0 || legalHandChooseSet.size > 0;
+  const handSig = `${handLegalSig}|${hasAnyHandLegal ? 1 : 0}`;
+  if (handSig !== fgLastHandSig || freshlyMounted) {
+    const prevHandMap = new Map(
+      prev && prev.players && prev.players[selfSeat]
+        ? countCardsById(prev.players[selfSeat].hand)
+        : []
+    );
+    fgLastHandSig = handSig;
+    const nStacks = handCounts.length;
+    const fanGap = nStacks <= 5 ? '10px' : nStacks <= 7 ? '4px' : nStacks <= 9 ? '-10px' : '-22px';
+    const handEl = document.getElementById('fg-hand');
+    handEl.innerHTML = nStacks > 0
+      ? handCounts.map(([cid, cnt], idx) => {
+          let legal = false, legalGold = false, clickExpr = '';
+          if (legalHandActionSet.has(cid)) {
+            legal = true;
+            clickExpr = `sendFgCommand({kind:'PlayAction',card:'${cid}'}, this)`;
+          } else if (legalHandTreasureSet.has(cid)) {
+            legalGold = true;
+            clickExpr = `sendFgCommand({kind:'PlayTreasure',card:'${cid}'}, this)`;
+          } else if (legalHandChooseSet.has(cid)) {
+            legal = true;
+            clickExpr = `sendFgCommand({kind:'ChooseCard',card:'${cid}'}, this)`;
+          }
+          const mid = (nStacks - 1) / 2;
+          const offset = idx - mid;
+          const rot = nStacks > 1 ? Math.max(-4.2, Math.min(4.2, offset * 1.15)) : 0;
+          const drop = nStacks > 2 ? Math.round(Math.abs(offset) * Math.abs(offset) * 1.3) : 0;
+          const isNew = !freshlyMounted && (prevHandMap.get(cid) || 0) < cnt;
+          const dim = hasAnyHandLegal && !legal && !legalGold;
+          return renderFgPortraitCard(cid, {
+            count: cnt,
+            legal,
+            legalGold,
+            dim,
+            enter: isNew,
+            dataAttr: `data-hand-card="${cid}"`,
+            style: `--fan-rot:${rot.toFixed(2)}deg;--fan-drop:${drop}px;--fan-gap:${fanGap}`,
+            clickExpr
+          });
+        }).join('')
+      : `<span style="color:var(--muted);align-self:center;font-style:italic">${escapeHtml(t('handEmpty'))}</span>`;
+  }
+
+  const selfActive = !d.outcome && d.active_seat === selfSeat;
+  const selfBadgeEl = document.getElementById('fg-self-badge');
+  selfBadgeEl.className = `self-badge ${selfActive ? 'active-turn' : ''}`;
+  selfBadgeEl.innerHTML = `
+    <div class="player-ident">
+      ${selfActive ? '<span class="turn-dot"></span>' : ''}
+      <span class="player-name-lbl">${escapeHtml(displaySeatName(d.seat_names[selfSeat]))}</span>
+    </div>
+    <span class="vp-shield">${escapeHtml(t('vpShort', { n: selfP.vp }))}</span>
+    <span style="font-size:11px;color:var(--muted)">${escapeHtml(t('cardsCount', { n: selfP.total_cards }))}</span>`;
+
+  // 6. Append-Only Smooth Game Log
+  const logBox = document.getElementById('fg-log-box');
+  const turnMini = document.getElementById('fg-turn-mini');
+  if (turnMini) turnMini.textContent = t('turnN', { n: d.turn_number });
+  if (d.event_log.length < fgRenderedLogCount) {
+    // Rematch cleared log
+    logBox.innerHTML = '';
+    fgRenderedLogCount = 0;
+    fgLastLogTurnKey = '';
+  }
+  if (d.event_log.length === 0 && fgRenderedLogCount === 0) {
+    logBox.innerHTML = `<div style="color:var(--muted);padding:6px">${escapeHtml(t('gameStartedLog'))}</div>`;
+  } else if (d.event_log.length > fgRenderedLogCount) {
+    if (fgRenderedLogCount === 0) logBox.innerHTML = '';
+    // Remove previous active highlight
+    const prevAct = logBox.querySelector('.log-entry.active');
+    if (prevAct) prevAct.classList.remove('active');
+
+    const frag = document.createDocumentFragment();
+    const animateNew = !freshlyMounted && fgRenderedLogCount > 0;
+    for (let i = fgRenderedLogCount; i < d.event_log.length; i++) {
+      const e = d.event_log[i];
+      const actor = e.actor !== null && e.actor !== undefined ? e.actor : -1;
+      const key = `${e.turn}-${actor}`;
+      if (actor >= 0 && key !== fgLastLogTurnKey) {
+        const hdr = document.createElement('div');
+        hdr.className = 'log-turn-hdr';
+        hdr.textContent = t('turnHeader', { n: e.turn, name: displaySeatName(d.seat_names[actor] || ('P' + actor)) });
+        frag.appendChild(hdr);
+        fgLastLogTurnKey = key;
+      }
+      const line = document.createElement('div');
+      const isLatest = i === d.event_log.length - 1;
+      line.className = `log-entry ${isLatest ? 'active' : ''} ${animateNew ? 'log-enter' : ''}`;
+      line.innerHTML = colorizeFgLogText(e.text, d.seat_names);
+      frag.appendChild(line);
+    }
+    logBox.appendChild(frag);
+    fgRenderedLogCount = d.event_log.length;
+    logBox.scrollTo({ top: logBox.scrollHeight, behavior: animateNew ? 'smooth' : 'auto' });
+  }
+
+  // 7. Public Deck Breakdown
+  document.getElementById('fg-decks-box').innerHTML = [selfSeat, ...oppSeats].map(seat => {
+    const p = d.players[seat];
+    return `<div class="sb-deck-line"><b>${escapeHtml(displaySeatName(d.seat_names[seat]))} (${p.total_cards}):</b> ${escapeHtml(formatOwnedMap(p.owned_counts))}</div>`;
+  }).join('');
+}
+
+// ---- Full-game Room Network Actions ----
+
+async function createFgRoom() {
+  syncLobbyInputsFromDom();
+  fgLastError = '';
+  const seats = lobbyState.seatSpecs.slice(0, lobbyState.numPlayers);
+  if (lobbyState.kingdomMode === 'custom' && lobbyState.customKingdom.length !== 10) {
+    fgLastError = t('errCustom10', { n: lobbyState.customKingdom.length });
+    renderFgLobby();
+    return;
+  }
+  const seedRaw = String(lobbyState.seed || '').trim();
+  const parsedSeed = seedRaw !== '' ? parseInt(seedRaw, 10) : null;
+  const seed = parsedSeed !== null && Number.isFinite(parsedSeed) && parsedSeed >= 0 ? parsedSeed : null;
+
+  try {
+    const res = await fetch('/api/rooms/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        host_name: lobbyState.hostName,
+        seats,
+        shuffle_seats: lobbyState.shuffleSeats,
+        kingdom_mode: lobbyState.kingdomMode,
+        custom_kingdom: lobbyState.kingdomMode === 'custom' ? lobbyState.customKingdom : null,
+        seed
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      fgLastError = data.error || 'Failed to create room.';
+      renderFgLobby();
+      return;
+    }
+    fgPendingRoomCode = '';
+    lastInspectedCardId = null;
+    resetFgUiDiffState();
+    saveFgSession({ room_code: data.room_code, token: data.token });
+    try { history.replaceState(null, '', '/?room=' + encodeURIComponent(data.room_code)); } catch (_) {}
+    applyFgState(data.state, false);
+    startFgPolling();
+  } catch (err) {
+    fgLastError = 'Network error: ' + err.message;
+    renderFgLobby();
+  }
+}
+
+async function joinFgRoom() {
+  syncLobbyInputsFromDom();
+  fgLastError = '';
+  const code = (lobbyState.joinCode || '').trim().toUpperCase();
+  if (!code) {
+    fgLastError = t('errEnterCode');
+    renderFgLobby();
+    return;
+  }
+  try {
+    const res = await fetch('/api/rooms/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room_code: code, name: lobbyState.joinName })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      fgPendingRoomCode = code;
+      fgLastError = data.error || 'Failed to join room.';
+      renderFgLobby();
+      return;
+    }
+    fgPendingRoomCode = '';
+    lastInspectedCardId = null;
+    resetFgUiDiffState();
+    saveFgSession({ room_code: data.room_code, token: data.token });
+    try { history.replaceState(null, '', '/?room=' + encodeURIComponent(data.room_code)); } catch (_) {}
+    applyFgState(data.state, false);
+    startFgPolling();
+  } catch (err) {
+    fgLastError = 'Network error: ' + err.message;
+    renderFgLobby();
+  }
+}
+
+async function fillOpenWithBots() {
+  if (!fgSession) return;
+  try {
+    const res = await fetch('/api/rooms/fill_bots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room_code: fgSession.room_code, token: fgSession.token, bot: 'tactical' })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) { alert(data.error || 'Could not fill seats.'); return; }
+    applyFgState(data, false);
+  } catch (err) {
+    alert('Network error: ' + err.message);
+  }
+}
+
+async function sendFgCommand(command, clickedEl) {
+  if (!fgSession || !fgData || !fgData.ready || fgData.outcome) return;
+  if (fgData.active_seat !== fgData.your_seat) return;
+  if (fgCmdInFlight) return;
+  hideCardHover();
+  fgCmdInFlight = true;
+  triggerCommandFlight(command, clickedEl);
+  try {
+    const res = await fetch('/api/rooms/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        room_code: fgSession.room_code,
+        token: fgSession.token,
+        command
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      alert(data.error || 'Move failed.');
+      return;
+    }
+    applyFgState(data, false);
+  } finally {
+    fgCmdInFlight = false;
+  }
+}
+
+async function requestFgRematch() {
+  if (!fgSession || !fgData) return;
+  try {
+    const res = await fetch('/api/rooms/rematch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room_code: fgSession.room_code, token: fgSession.token })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) { alert(data.error || 'Rematch failed.'); return; }
+    applyFgState(data, false);
+  } catch (err) {
+    alert('Network error: ' + err.message);
+  }
+}
+
+function leaveFgRoom() {
+  stopFgPolling();
+  saveFgSession(null);
+  fgData = null;
+  fgLastWasMyTurn = false;
+  fgLastError = '';
+  fgPendingRoomCode = '';
+  lastInspectedCardId = null;
+  resetFgUiDiffState();
+  try { history.replaceState(null, '', '/'); } catch (_) {}
+  updateFgTopbar();
+  updateDocumentTitle();
+  if (activeTab === 'game') renderFgLobby();
+}
+
+function startFgPolling() {
+  stopFgPolling();
+  fgPollTimer = setInterval(pollFgOnce, 600);
+}
+
+function stopFgPolling() {
+  if (fgPollTimer) { clearInterval(fgPollTimer); fgPollTimer = null; }
+}
+
+async function pollFgOnce() {
+  if (!fgSession || fgPollInFlight || fgCmdInFlight) return;
+  fgPollInFlight = true;
+  try {
+    const res = await fetch('/api/rooms/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        room_code: fgSession.room_code,
+        token: fgSession.token,
+        since_version: fgData ? fgData.version : null
+      })
+    });
+    const data = await res.json();
+    if (res.status === 404 || res.status === 403) {
+      stopFgPolling();
+      saveFgSession(null);
+      fgData = null;
+      fgLastError = currentLang === 'ja' ? t('errExpired') : (data.error || t('errExpired'));
+      updateFgTopbar();
+      updateDocumentTitle();
+      if (activeTab === 'game') renderFgLobby();
+      return;
+    }
+    if (!res.ok || data.error) return;
+    if (data.unchanged) {
+      if (fgData && data.seats_online) {
+        let changed = false;
+        for (let i = 0; i < fgData.seats.length; i++) {
+          if (fgData.seats[i].online !== data.seats_online[i]) {
+            fgData.seats[i].online = data.seats_online[i];
+            changed = true;
+          }
+        }
+        if (changed) updateFgTopbar();
+      }
+      return;
+    }
+    if (data.state) {
+      applyFgState(data.state, true);
+    }
+  } catch (_) {
+    // transient network hiccup
+  } finally {
+    fgPollInFlight = false;
+  }
+}
+
+// ============================================================================
+// Legacy RL 17-Card Calibration Bots & RL Replay Viewer (Preserved 100%)
+// ============================================================================
+
+function randomInteractiveSeed() {
+  document.getElementById('play-seed').value = Math.floor(Math.random() * 1000000);
+  startInteractiveGame();
+}
+
+async function startInteractiveGame() {
+  const human_seat = parseInt(document.getElementById('play-seat').value);
+  const opponent = document.getElementById('play-opp').value;
+  const seed = parseInt(document.getElementById('play-seed').value) || 0;
+  const res = await fetch('/api/new_game', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ human_seat, opponent, seed })
+  });
+  playData = await res.json();
+  if (playData.error) { alert(playData.error); return; }
+  renderInteractive();
+}
+
+async function sendHumanAction(action) {
+  if (activeTab !== 'pilot' || !playData || playData.frame.outcome) return;
+  const res = await fetch('/api/step', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action })
+  });
+  const next = await res.json();
+  if (next.error) { alert(next.error); return; }
+  playData = next;
+  renderInteractive();
+}
+
+function countList(arr) {
+  const map = new Map();
+  for (const id of arr) map.set(id, (map.get(id) || 0) + 1);
+  return [...map.entries()].sort((a, b) => a[0] - b[0]);
+}
+
+function formatCardMultiset(arr, names) {
+  if (!arr || arr.length === 0) return '(empty)';
+  return countList(arr).map(([id, cnt]) => cnt > 1 ? `${names[id]} ×${cnt}` : names[id]).join(', ');
+}
+
+function formatTotalOwned(totalOwned, names) {
+  const parts = [];
+  for (let i = 0; i < totalOwned.length; i++) {
+    if (totalOwned[i] > 0) parts.push(`${names[i]}×${totalOwned[i]}`);
+  }
+  return parts.join(', ');
+}
+
+function formatOutcome(outcome, names) {
+  if (!outcome) return '';
+  if (outcome.Natural) {
+    const o = outcome.Natural;
+    let w = 'Draw';
+    if (o.winner && o.winner.Seat !== undefined) w = `${names[o.winner.Seat]} wins!`;
+    return `${w} (${o.vp[0]}–${o.vp[1]} VP · turns ${o.turns_taken[0]}/${o.turns_taken[1]})`;
+  }
+  if (outcome.Truncated) {
+    const o = outcome.Truncated;
+    return `Truncated at cap (${o.vp[0]}–${o.vp[1]} VP · turns ${o.turns_taken[0]}/${o.turns_taken[1]})`;
+  }
+  return '';
+}
+
+function renderBaseTile(id, frame, meta, opts) {
+  const cnt = frame.supply[id];
+  const type = meta.card_types[id];
+  const owned = frame.players[opts.povSeat].total_owned[id];
+  const onclick = opts.legal ? `onclick="sendHumanAction(${id})"` : '';
+  const cid = LEGACY_CARD_IDS[id];
+  return `
+    <div class="sup-tile base-tile pal-${type} ${cnt === 0 ? 'empty' : ''} ${opts.legal ? 'legal' : ''} ${opts.chosen ? 'chosen' : ''}"
+         ${onclick}
+         title="${meta.card_names[id]} ($${meta.card_costs[id]}) — ${LEGACY_CARD_TEXT[id]} · Supply: ${cnt} · You own: ${owned}">
+      <span class="sup-count ${cnt === 0 ? 'zero' : ''}">${cnt}</span>
+      <span class="coin-orb pinned">${meta.card_costs[id]}</span>
+      <div class="base-thumb">${cardSvg(cid)}</div>
+      <div class="base-info">
+        <div class="base-name">${meta.card_names[id]}</div>
+        <div class="base-sub">${LEGACY_CARD_TEXT[id]}</div>
+      </div>
+      ${owned > 0 ? `<span class="sup-owned-tag">×${owned}</span>` : ''}
+    </div>`;
+}
+
+function renderKingdomTile(id, frame, meta, opts) {
+  const cnt = frame.supply[id];
+  const type = meta.card_types[id];
+  const owned = frame.players[opts.povSeat].total_owned[id];
+  const onclick = opts.legal ? `onclick="sendHumanAction(${id})"` : '';
+  const cid = LEGACY_CARD_IDS[id];
+  return `
+    <div class="sup-tile pal-${type} ${cnt === 0 ? 'empty' : ''} ${opts.legal ? 'legal' : ''} ${opts.chosen ? 'chosen' : ''}"
+         ${onclick}
+         title="${meta.card_names[id]} ($${meta.card_costs[id]}) — ${LEGACY_CARD_TEXT[id]} · Supply: ${cnt} · You own: ${owned}">
+      <span class="sup-count ${cnt === 0 ? 'zero' : ''}">${cnt}</span>
+      <span class="coin-orb pinned">${meta.card_costs[id]}</span>
+      <div class="k-name">${meta.card_names[id]}</div>
+      <div class="k-art">${cardSvg(cid)}</div>
+      <div class="k-text">${LEGACY_CARD_TEXT[id]}</div>
+      ${owned > 0 ? `<span class="sup-owned-tag">×${owned}</span>` : ''}
+    </div>`;
+}
+
+function renderPortraitCard(id, meta, opts = {}) {
+  const type = meta.card_types[id];
+  const shortType = type === 'Action-Reaction' ? 'Reaction' : type;
+  const mini = opts.mini ? 'mini' : '';
+  const stacked = opts.count && opts.count > 1 ? 'stacked' : '';
+  const legal = opts.legal ? 'legal' : '';
+  const chosen = opts.chosen ? 'chosen' : '';
+  const onclick = opts.legal ? `onclick="sendHumanAction(${id})"` : '';
+  let badge = '';
+  if (opts.pileCount !== undefined) badge = `<span class="pile-count-badge">${opts.pileCount}</span>`;
+  else if (opts.count && opts.count > 1) badge = `<span class="mult-badge">×${opts.count}</span>`;
+  const title = opts.tooltip || `${meta.card_names[id]} ($${meta.card_costs[id]}) — ${LEGACY_CARD_TEXT[id]}`;
+  return `
+    <div class="p-card ${mini} ${stacked} pal-${type} ${legal} ${chosen}" ${onclick} title="${escapeHtml(title)}">
+      ${badge}
+      <div class="p-banner">${meta.card_names[id]}</div>
+      <div class="p-art">${cardSvg(LEGACY_CARD_IDS[id])}</div>
+      <div class="p-text">${LEGACY_CARD_TEXT[id]}</div>
+      <div class="p-foot">
+        <span class="coin-orb">${meta.card_costs[id]}</span>
+        <span>${shortType}</span>
+      </div>
+    </div>`;
+}
+
+function renderDeckBack(label, count, subtitle, tooltip) {
+  return `
+    <div class="deck-back" title="${escapeHtml(tooltip || (label + ': ' + count))}">
+      <div class="deck-back-in">
+        <span class="lbl">${label}</span>
+        <span class="num">${count}</span>
+        ${subtitle ? `<span class="sub">${subtitle}</span>` : ''}
+      </div>
+    </div>`;
+}
+
+function colorizeLogText(text, meta, seatNames) {
+  let out = escapeHtml(text)
+    .replace(/\bP0\b/g, `<b>${escapeHtml(seatNames[0])}</b>`)
+    .replace(/\bP1\b/g, `<b>${escapeHtml(seatNames[1])}</b>`);
+  for (let i = 0; i < meta.card_names.length; i++) {
+    const name = meta.card_names[i];
+    const t = meta.card_types[i].startsWith('Action') ? 'Action' : meta.card_types[i];
+    out = out.replace(new RegExp(`\\b${name}\\b`, 'g'), `<span class="c-tag c-${t}">${name}</span>`);
+  }
+  return out;
+}
+
+function renderStructuredLog(entries, meta, seatNames, activeIdx, clickable) {
+  if (!entries || entries.length === 0) {
+    return '<div style="color:var(--muted);padding:6px">Game started — waiting for first move.</div>';
+  }
+  let html = '';
+  let lastTurnKey = '';
+  for (let i = 0; i < entries.length; i++) {
+    const raw = entries[i];
+    const m = raw.match(/^(?:#\d+\s+)?T(\d+):?\s+(P[01])\s+(.*)$/);
+    if (m) {
+      const tNum = m[1], pTag = m[2];
+      const pName = escapeHtml(pTag === 'P0' ? seatNames[0] : seatNames[1]);
+      const key = `${tNum}-${pTag}`;
+      if (key !== lastTurnKey) {
+        html += `<div class="log-turn-hdr">Turn ${tNum} — ${pName}</div>`;
+        lastTurnKey = key;
+      }
+      const body = colorizeLogText(m[3], meta, seatNames);
+      const cls = `log-entry ${clickable ? 'clickable' : ''} ${i === activeIdx ? 'active' : ''}`;
+      const onclick = clickable ? `onclick="setRepIdx(${i})"` : '';
+      html += `<div class="${cls}" ${onclick}>${body}</div>`;
+    } else {
+      const body = colorizeLogText(raw, meta, seatNames);
+      const cls = `log-entry ${clickable ? 'clickable' : ''} ${i === activeIdx ? 'active' : ''}`;
+      const onclick = clickable ? `onclick="setRepIdx(${i})"` : '';
+      html += `<div class="${cls}" ${onclick}>${body}</div>`;
+    }
+  }
+  return html;
+}
+
+function renderLegacyTabletop(frame, meta, opts) {
+  const { interactive, povSeat, omniscient, seatNames, eventLines, activeLogIdx } = opts;
+  const selfSeat = povSeat;
+  const oppSeat = 1 - povSeat;
+  const selfP = frame.players[selfSeat];
+  const oppP = frame.players[oppSeat];
+  const mask = interactive && !frame.outcome && frame.active_seat === selfSeat ? frame.legal_mask : null;
+
+  const inBuy = !frame.pending_label && frame.phase === 'Buy';
+  const inHarbinger = !!(frame.pending_label && frame.pending_label.startsWith('Harbinger'));
+  const inVassal = !!(frame.pending_label && frame.pending_label.startsWith('Vassal'));
+  const inHandChoice = !frame.outcome && (
+    (!frame.pending_label && frame.phase === 'Action') ||
+    (frame.pending_label && (
+      frame.pending_label.startsWith('Chapel') ||
+      frame.pending_label.startsWith('Cellar') ||
+      frame.pending_label.startsWith('Poacher')
+    ))
+  );
+
+  const supplyMask = mask && inBuy ? mask : null;
+  const handMask = mask && inHandChoice ? mask : null;
+  const harbMask = mask && inHarbinger ? mask : null;
+  const chosenHand = !interactive && frame.active_seat === selfSeat && inHandChoice ? frame.chosen_action : undefined;
+
+  const baseOrder = [5, 2, 4, 1, 3, 0, 6];
+  let baseHtml = baseOrder.map(id => renderBaseTile(id, frame, meta, {
+    povSeat: selfSeat,
+    legal: !!(supplyMask && supplyMask[id]),
+    chosen: !interactive && inBuy && frame.chosen_action === id
+  })).join('');
+  const trashTip = frame.trash.length > 0 ? 'Trash: ' + formatCardMultiset(frame.trash, meta.card_names) : 'Trash pile is empty';
+  const lastTrashed = frame.trash.length > 0 ? meta.card_names[frame.trash[frame.trash.length - 1]] : 'Empty';
+  baseHtml += `
+    <div class="trash-tile" title="${escapeHtml(trashTip)}">
+      <div class="trash-cnt">${frame.trash.length}</div>
+      <div class="trash-lbl"><b>Trash</b><br/><span style="color:var(--muted);font-size:9.5px">${lastTrashed}</span></div>
+    </div>`;
+
+  const kingdomHtml = [7,8,9,10,11,12,13,14,15,16].map(id => renderKingdomTile(id, frame, meta, {
+    povSeat: selfSeat,
+    legal: !!(supplyMask && supplyMask[id]),
+    chosen: !interactive && inBuy && frame.chosen_action === id
+  })).join('');
+
+  const oppTotal = oppP.hand.length + oppP.draw.length + oppP.discard.length + oppP.in_play.length;
+  const oppDiscTop = oppP.discard_top !== null ? meta.card_names[oppP.discard_top] : '—';
+  const oppActive = !frame.outcome && frame.active_seat === oppSeat;
+  const oppOmniscientHand = omniscient && oppP.hand.length > 0
+    ? `<div style="display:flex;gap:4px;align-items:center;margin-left:8px;overflow-x:auto">
+         <span style="font-size:10px;color:#fbbf24;font-weight:700">HAND:</span>
+         ${countList(oppP.hand).map(([id, c]) => `<span class="mini-stat" style="padding:1px 6px;font-size:11px">${meta.card_names[id]}${c > 1 ? ' ×' + c : ''}</span>`).join('')}
+       </div>`
+    : '';
+
+  const turnP = frame.players[frame.turn_player];
+  const turnName = escapeHtml(seatNames[frame.turn_player]);
+  const inPlayCardsHtml = turnP.in_play.length > 0
+    ? countList(turnP.in_play).map(([id, cnt]) => renderPortraitCard(id, meta, { mini: true, count: cnt })).join('')
+    : `<span style="color:var(--muted);font-size:11.5px;font-style:italic">No cards in play yet this turn.</span>`;
+
+  let pendingTrayHtml = '';
+  if (harbMask) {
+    const discCards = countList(selfP.discard).map(([id, cnt]) =>
+      renderPortraitCard(id, meta, { mini: true, count: cnt, legal: !!harbMask[id] })
+    ).join('');
+    pendingTrayHtml = `
+      <div class="pending-tray">
+        <div class="pending-tray-title">Harbinger — Click a card from Discard to put on top of your deck:</div>
+        <div class="mat-cards" style="width:100%">${discCards}</div>
+      </div>`;
+  } else if (mask && inVassal) {
+    let vassalCardId = -1;
+    for (let i = 0; i < 17; i++) if (mask[i]) { vassalCardId = i; break; }
+    pendingTrayHtml = `
+      <div class="pending-tray">
+        ${vassalCardId >= 0 ? renderPortraitCard(vassalCardId, meta, { mini: true, legal: true }) : ''}
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="pending-tray-title">Vassal discarded ${vassalCardId >= 0 ? meta.card_names[vassalCardId] : 'an Action'} — Play it?</div>
+          <div style="display:flex;gap:8px">
+            ${vassalCardId >= 0 ? `<button class="btn-green" onclick="sendHumanAction(${vassalCardId})">Play ${meta.card_names[vassalCardId]}</button>` : ''}
+            <button class="btn-blue" onclick="sendHumanAction(${ACTION_PASS})">Leave in Discard</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  let promptMsg = '', promptClass = '';
+  if (frame.outcome) { promptMsg = formatOutcome(frame.outcome, seatNames); promptClass = 'over'; }
+  else if (frame.pending_label) { promptMsg = `${seatNames[frame.active_seat]}: ${frame.pending_label}`; promptClass = 'pending'; }
+  else if (frame.phase === 'Action') {
+    promptMsg = interactive && mask ? 'Action Phase — click a glowing Action in hand, or End Actions' : `Turn ${frame.turn_number} · ${seatNames[frame.active_seat]} — Action Phase`;
+  } else {
+    promptMsg = interactive && mask ? 'Buy Phase — click a glowing Supply card to buy, or End Buys' : `Turn ${frame.turn_number} · ${seatNames[frame.active_seat]} — Buy Phase`;
+  }
+
+  let promptBtnsHtml = '';
+  if (mask && !inVassal && mask[ACTION_PASS]) {
+    const passLbl = frame.pending_label
+      ? (frame.pending_label.startsWith('Cellar') ? 'Done Discarding (Draw)'
+        : frame.pending_label.startsWith('Chapel') ? 'Done Trashing'
+        : frame.pending_label.startsWith('Harbinger') ? 'Skip Topdeck' : 'Pass')
+      : (frame.phase === 'Action' ? 'End Actions' : 'End Buys');
+    promptBtnsHtml = `<button class="btn-blue" onclick="sendHumanAction(${ACTION_PASS})">${passLbl}</button>`;
+  } else if (!interactive && frame.chosen_action_label) {
+    promptBtnsHtml = `<span class="res-badge" style="border-color:#38bdf8;color:#bae6fd">Next: ${escapeHtml(frame.chosen_action_label)}</span>`;
+  }
+
+  let knownTopTip = '';
+  if (selfP.known_top_count > 0) {
+    const tops = [];
+    for (let k = 0; k < selfP.known_top_count && k < selfP.draw.length; k++) tops.push(meta.card_names[selfP.draw[selfP.draw.length - 1 - k]]);
+    knownTopTip = ` | Known top: ${tops.join(' → ')}`;
+  }
+  const deckTooltip = `Draw pile (${selfP.draw.length}): ${formatCardMultiset(selfP.draw, meta.card_names)}${knownTopTip}`;
+  const discTooltip = `Discard pile (${selfP.discard.length}): ${formatCardMultiset(selfP.discard, meta.card_names)}`;
+  const selfDiscHtml = selfP.discard_top !== null
+    ? renderPortraitCard(selfP.discard_top, meta, { mini: true, pileCount: selfP.discard.length, tooltip: discTooltip })
+    : renderDeckBack('Discard', 0, '', discTooltip);
+
+  const handHtml = selfP.hand.length > 0
+    ? countList(selfP.hand).map(([id, cnt]) => renderPortraitCard(id, meta, {
+        count: cnt, legal: !!(handMask && handMask[id]), chosen: chosenHand === id
+      })).join('')
+    : '<span style="color:var(--muted);align-self:center;font-style:italic">Hand is empty</span>';
+
+  const selfTotal = selfP.hand.length + selfP.draw.length + selfP.discard.length + selfP.in_play.length;
+  const selfActive = !frame.outcome && frame.active_seat === selfSeat;
+  const emptyPiles = frame.supply.filter(c => c === 0).length;
+  const logHtml = renderStructuredLog(eventLines, meta, seatNames, activeLogIdx, !interactive);
+
+  return `
+    <div class="board-col">
+      <div class="opp-strip ${oppActive ? 'active-turn' : ''}">
+        <div class="player-ident">
+          ${oppActive ? '<span class="turn-dot"></span>' : ''}
+          <span class="seat-tag">P${oppSeat}</span>
+          <span>${escapeHtml(seatNames[oppSeat])}</span>
+          <span class="vp-shield">${oppP.vp} VP</span>
+        </div>
+        ${oppOmniscientHand}
+        <div class="opp-zones">
+          <span class="mini-stat">Hand <b>${oppP.hand.length}</b></span>
+          <span class="mini-stat">Deck <b>${oppP.draw.length}</b></span>
+          <span class="mini-stat">Discard <b>${oppP.discard.length}</b> (${oppDiscTop})</span>
+          <span class="mini-stat">Total <b>${oppTotal}</b></span>
+        </div>
+      </div>
+
+      <div class="supply-area">
+        <div class="base-supply">${baseHtml}</div>
+        <div class="kingdom-supply">${kingdomHtml}</div>
+      </div>
+
+      <div class="play-mat">
+        <div class="mat-header">
+          <span>In Play — ${turnName} (${turnP.in_play.length})</span>
+          <span>Turn ${frame.turn_number} · Empty Piles: ${emptyPiles}/3</span>
+        </div>
+        ${pendingTrayHtml}
+        <div class="mat-cards">${inPlayCardsHtml}</div>
+      </div>
+
+      <div class="prompt-bar">
+        <div class="resources">
+          <span class="res-badge actions">Actions: ${frame.actions}</span>
+          <span class="res-badge buys">Buys: ${frame.buys}</span>
+          <span class="res-badge coins">$${frame.coins}</span>
+          ${frame.merchant_bonus > 0 ? `<span class="res-badge" style="border-color:#94a3b8;color:#e2e8f0">Merchant +$${frame.merchant_bonus}</span>` : ''}
+          <span class="prompt-msg ${promptClass}">${escapeHtml(promptMsg)}</span>
+        </div>
+        <div class="prompt-btns">${promptBtnsHtml}</div>
+      </div>
+
+      <div class="player-dock">
+        <div class="pile-cluster">
+          ${renderDeckBack('Deck', selfP.draw.length, selfP.known_top_count > 0 ? selfP.known_top_count + ' known' : '', deckTooltip)}
+          ${selfDiscHtml}
+        </div>
+        <div class="hand-fan">${handHtml}</div>
+        <div class="self-badge ${selfActive ? 'active-turn' : ''}">
+          <div class="player-ident">
+            ${selfActive ? '<span class="turn-dot"></span>' : ''}
+            <span class="seat-tag">P${selfSeat}</span>
+            <span>${escapeHtml(seatNames[selfSeat])}</span>
+          </div>
+          <span class="vp-shield">${selfP.vp} VP</span>
+          <span style="font-size:11px;color:var(--muted)">Deck: ${selfTotal} cards</span>
+        </div>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="sb-head">
+        <span>Game Log</span>
+        <span style="color:var(--muted);font-weight:600">${(eventLines || []).length} events</span>
+      </div>
+      <div id="event-log-box" class="log-scroll">${logHtml}</div>
+      <div class="sb-decks">
+        <h3>Public Deck Breakdown</h3>
+        <div class="sb-deck-line"><b>${escapeHtml(seatNames[selfSeat])} (${selfTotal}):</b> ${formatTotalOwned(selfP.total_owned, meta.card_names)}</div>
+        <div class="sb-deck-line"><b>${escapeHtml(seatNames[oppSeat])} (${oppTotal}):</b> ${formatTotalOwned(oppP.total_owned, meta.card_names)}</div>
+      </div>
+    </aside>`;
+}
+
+function renderInteractive() {
+  if (!playData) return;
+  const omniscient = document.getElementById('play-omniscient').checked;
+  const names = playData.human_seat === 0 ? ['You', playData.opponent_name] : [playData.opponent_name, 'You'];
+  document.getElementById('tabletop-root').innerHTML = renderLegacyTabletop(playData.frame, playData, {
+    interactive: true,
+    povSeat: playData.human_seat,
+    omniscient,
+    seatNames: names,
+    eventLines: playData.event_log,
+    activeLogIdx: playData.event_log.length - 1
+  });
+  const logBox = document.getElementById('event-log-box');
+  if (logBox) logBox.scrollTop = logBox.scrollHeight;
+  if (lastInspectedCardId) inspectCard(lastInspectedCardId);
+}
+
+async function refreshSavedReplays() {
+  const res = await fetch('/api/replays');
+  const files = await res.json();
+  const sel = document.getElementById('rep-file-select');
+  sel.innerHTML = (!files || files.length === 0)
+    ? '<option value="">(none in replays/)</option>'
+    : files.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+}
+
+async function loadSelectedReplay() {
+  const name = document.getElementById('rep-file-select').value;
+  if (!name) return;
+  const res = await fetch('/api/replay/' + encodeURIComponent(name));
+  const data = await res.json();
+  if (data.error) { alert(data.error); return; }
+  openReplay(data);
+}
+
+function uploadReplay(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try { openReplay(JSON.parse(e.target.result)); }
+    catch (err) { alert('Invalid JSON replay: ' + err); }
+  };
+  reader.readAsText(file);
+}
+
+async function runLiveBotMatch() {
+  const seat0 = document.getElementById('rep-s0').value;
+  const seat1 = document.getElementById('rep-s1').value;
+  const seed = parseInt(document.getElementById('rep-seed').value) || 0;
+  const res = await fetch('/api/bot_match', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ seat0, seat1, seed })
+  });
+  const data = await res.json();
+  if (data.error) { alert(data.error); return; }
+  openReplay(data);
+}
+
+function openReplay(data) {
+  stopAutoPlay();
+  replayData = data;
+  repIdx = 0;
+  document.getElementById('rep-bar').classList.remove('hidden');
+  const slider = document.getElementById('rep-slider');
+  slider.max = Math.max(0, data.frames.length - 1);
+  slider.value = 0;
+  renderReplay();
+}
+
+function setRepIdx(idx) {
+  if (!replayData) return;
+  repIdx = Math.max(0, Math.min(replayData.frames.length - 1, idx));
+  document.getElementById('rep-slider').value = repIdx;
+  renderReplay();
+}
+
+function repStep(delta) { setRepIdx(repIdx + delta); }
+
+function toggleAutoPlay() {
+  if (playTimer) { stopAutoPlay(); return; }
+  if (!replayData) return;
+  const ms = parseInt(document.getElementById('rep-speed').value) || 250;
+  document.getElementById('rep-play-btn').textContent = 'Pause';
+  playTimer = setInterval(() => {
+    if (repIdx >= replayData.frames.length - 1) { stopAutoPlay(); return; }
+    repStep(1);
+  }, ms);
+}
+
+function stopAutoPlay() {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  const btn = document.getElementById('rep-play-btn');
+  if (btn) btn.textContent = 'Play';
+}
+
+function renderReplay() {
+  if (!replayData) return;
+  const frame = replayData.frames[repIdx];
+  const pov = document.getElementById('rep-pov').value;
+  const omniscient = pov === 'omniscient';
+  const povSeat = omniscient ? 0 : parseInt(pov);
+  document.getElementById('rep-step-label').textContent = `Step ${repIdx} / ${replayData.frames.length - 1}`;
+  const lines = replayData.frames.map((f, i) =>
+    f.chosen_action_label ? `#${i} T${f.turn_number}: ${f.chosen_action_label}` : `#${i} Game Over`
+  );
+  document.getElementById('tabletop-root').innerHTML = renderLegacyTabletop(frame, replayData, {
+    interactive: false,
+    povSeat,
+    omniscient,
+    seatNames: replayData.seat_names,
+    eventLines: lines,
+    activeLogIdx: repIdx
+  });
+  const activeEl = document.querySelector('#event-log-box .log-entry.active');
+  if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+}
+
+// Keyboard shortcuts: Replay arrows/space; Base 2E Play All Treasures (T) & End Phase (E)
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+  if (activeTab === 'replay' && replayData) {
+    if (e.key === 'ArrowRight') repStep(1);
+    else if (e.key === 'ArrowLeft') repStep(-1);
+    else if (e.key === ' ') { e.preventDefault(); toggleAutoPlay(); }
+    return;
+  }
+  if (activeTab === 'game' && fgData && fgData.ready && !fgData.outcome && fgData.active_seat === fgData.your_seat && fgData.prompt) {
+    const p = fgData.prompt;
+    if ((e.key === 't' || e.key === 'T') && p.kind === 'BuyPhase' && p.playable_treasures.length > 0) {
+      e.preventDefault();
+      sendFgCommand({ kind: 'PlayAllTreasures' });
+    } else if (e.key === 'e' || e.key === 'E') {
+      if (p.kind === 'ActionPhase') { e.preventDefault(); sendFgCommand({ kind: 'EndActions' }); }
+      else if (p.kind === 'BuyPhase') { e.preventDefault(); sendFgCommand({ kind: 'EndBuys' }); }
+    }
+  }
+});
+
+// Startup: fetch card catalog, then auto-reconnect or handle ?room=CODE invite
+async function initApp() {
+  updateLangToggleUi();
+  try {
+    const res = await fetch('/api/catalog');
+    catalog = await res.json();
+    cardById = Object.fromEntries(catalog.cards.map(c => [c.id, c]));
+  } catch (err) {
+    document.getElementById('tabletop-root').innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1">
+        <h2>Failed to load card catalog</h2>
+        <div>${escapeHtml(err.message)}</div>
+      </div>`;
+    return;
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const urlRoom = (params.get('room') || '').trim().toUpperCase();
+  const saved = loadSavedFgSession();
+
+  if (saved && (!urlRoom || urlRoom === saved.room_code)) {
+    fgSession = saved;
+    switchTab('game');
+    await pollFgOnce();
+    if (fgSession) startFgPolling();
+    return;
+  }
+
+  if (urlRoom) {
+    fgPendingRoomCode = urlRoom;
+    lobbyState.joinCode = urlRoom;
+  }
+  if (params.get('rl') === '1') {
+    openRlTools('replay');
+    return;
+  }
+  switchTab('game');
+}
+
+initApp();
+</script>
+</body>
+</html>

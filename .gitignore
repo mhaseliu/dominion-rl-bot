@@ -1,0 +1,40 @@
+# OS & editor
+.DS_Store
+*.swp
+*.swo
+
+# Local agent instructions & superseded plan export
+GEMINI.md
+dominion_self_play_plan.pdf
+
+# Rust build artifacts
+/target/
+/pyext/target/
+
+# Python virtualenvs, caches & compiled extensions
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.so
+*.pyd
+
+# Compiled Provincial benchmark build artifacts
+benchmarks/provincial/.build/
+benchmarks/provincial/provincial_cli
+
+# Training outputs, checkpoints, and regenerable replays
+*.pt
+*.pth
+checkpoints/
+replays/
+
+# Ignore training run artifacts except small JSON evaluation reports referenced in EXPERIMENTS.md
+runs/*
+!runs/modal_base2e_3m_seed1/
+runs/modal_base2e_3m_seed1/*
+!runs/modal_base2e_3m_seed1/heldout_eval_200p.json
+!runs/modal_base2e_3m_seed1/provincial_bench/
+runs/modal_base2e_3m_seed1/provincial_bench/*
+!runs/modal_base2e_3m_seed1/provincial_bench/champions.json
+!runs/modal_base2e_3m_seed1/provincial_bench/results.json

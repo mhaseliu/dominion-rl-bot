@@ -1,0 +1,17 @@
+[package]
+name = "dominion"
+version = "0.1.0"
+edition = "2021"
+description = "Fast deterministic 2-player Dominion (Base Set 2E, 17-card pilot) simulator, calibration bots, and GUI server"
+
+[dependencies]
+rand_chacha = "0.3"
+rayon = "1.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tiny_http = "0.12"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

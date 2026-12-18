@@ -1,0 +1,800 @@
+{
+  "rand_test_00": {
+    "kingdom": "village,gardens,militia,moneylender,remodel,throne room,laboratory,library,market,mine@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20261318,
+    "elapsed_s": 329.61,
+    "best_menu": "e2-d4-p8-gold@99|library@1|market@7|militia@1|silver@99",
+    "best_interchamber_margin": -0.37,
+    "vs_big_money_win_rate": 0.8085,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": -1.165,
+        "menu": "e2-d4-p8-gold@99|library@1|market@5|militia@1|mine@1|silver@99"
+      },
+      {
+        "chamber": 1,
+        "score": -0.37,
+        "menu": "e2-d4-p8-gold@99|library@1|market@7|militia@1|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Village",
+      "Gardens",
+      "Militia",
+      "Moneylender",
+      "Remodel",
+      "Throne Room",
+      "Market",
+      "Laboratory",
+      "Library",
+      "Mine"
+    ],
+    "kingdom_prov": "village,gardens,militia,moneylender,remodel,throne room,market,laboratory,library,mine",
+    "id": "rand_test_00",
+    "split": "random_test",
+    "wall_s": 329.73
+  },
+  "attack_engine": {
+    "kingdom": "chapel,moat,village,militia,smithy,throne room,festival,laboratory,market,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20261217,
+    "elapsed_s": 346.43,
+    "best_menu": "e2-d3-p8-witch@1|laboratory@1|gold@99|village@1|market@1|chapel@1|village@1|silver@99|moat@1",
+    "best_interchamber_margin": 26.23,
+    "vs_big_money_win_rate": 0.9283,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 26.23,
+        "menu": "e2-d3-p8-witch@1|laboratory@1|gold@99|village@1|market@1|chapel@1|village@1|silver@99|moat@1"
+      },
+      {
+        "chamber": 1,
+        "score": -25.66,
+        "menu": "e1-d1-p8-witch@2|market@1|gold@99|silver@1|festival@10|chapel@1|village@4|silver@99|moat@2"
+      }
+    ],
+    "kingdom_rust": [
+      "Chapel",
+      "Moat",
+      "Village",
+      "Smithy",
+      "Militia",
+      "Throne Room",
+      "Festival",
+      "Market",
+      "Laboratory",
+      "Witch"
+    ],
+    "kingdom_prov": "chapel,moat,village,smithy,militia,throne room,festival,market,laboratory,witch",
+    "id": "attack_engine",
+    "split": "preset",
+    "wall_s": 346.61
+  },
+  "rand_test_01": {
+    "kingdom": "moat,village,workshop,gardens,militia,remodel,smithy,laboratory,market,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20261419,
+    "elapsed_s": 355.34,
+    "best_menu": "e3-d5-p8-witch@1|gold@99|witch@1|moat@1|market@10|silver@99",
+    "best_interchamber_margin": -0.04,
+    "vs_big_money_win_rate": 0.9167,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": -0.9,
+        "menu": "e3-d4-p8-witch@1|gold@99|witch@1|silver@1|moat@1|silver@99"
+      },
+      {
+        "chamber": 1,
+        "score": -0.04,
+        "menu": "e3-d5-p8-witch@1|gold@99|witch@1|moat@1|market@10|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Moat",
+      "Village",
+      "Workshop",
+      "Smithy",
+      "Gardens",
+      "Militia",
+      "Remodel",
+      "Market",
+      "Laboratory",
+      "Witch"
+    ],
+    "kingdom_prov": "moat,village,workshop,smithy,gardens,militia,remodel,market,laboratory,witch",
+    "id": "rand_test_01",
+    "split": "random_test",
+    "wall_s": 355.48
+  },
+  "rand_test_02": {
+    "kingdom": "chapel,village,workshop,bureaucrat,remodel,smithy,council room,laboratory,library,market@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20261520,
+    "elapsed_s": 352.55,
+    "best_menu": "e2-d4-p8-gold@99|smithy@1|silver@2|council room@1|silver@99",
+    "best_interchamber_margin": 5.195,
+    "vs_big_money_win_rate": 0.7425,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 5.195,
+        "menu": "e2-d4-p8-gold@99|smithy@1|silver@2|council room@1|silver@99"
+      },
+      {
+        "chamber": 1,
+        "score": -5.525,
+        "menu": "e2-d4-p8-gold@99|smithy@1|silver@2|library@1|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Chapel",
+      "Village",
+      "Workshop",
+      "Smithy",
+      "Bureaucrat",
+      "Remodel",
+      "Market",
+      "Council Room",
+      "Laboratory",
+      "Library"
+    ],
+    "kingdom_prov": "chapel,village,workshop,smithy,bureaucrat,remodel,market,council room,laboratory,library",
+    "id": "rand_test_02",
+    "split": "random_test",
+    "wall_s": 352.65
+  },
+  "rand_test_03": {
+    "kingdom": "cellar,chapel,moat,bureaucrat,throne room,council room,festival,laboratory,library,mine@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20261621,
+    "elapsed_s": 386.98,
+    "best_menu": "e2-d5-p8-gold@99|library@1|festival@1|library@4|mine@1|bureaucrat@1|silver@99|cellar@10",
+    "best_interchamber_margin": 0.48,
+    "vs_big_money_win_rate": 0.7883,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 0.48,
+        "menu": "e2-d5-p8-gold@99|library@1|festival@1|library@4|mine@1|bureaucrat@1|silver@99|cellar@10"
+      },
+      {
+        "chamber": 1,
+        "score": -1.0,
+        "menu": "e2-d5-p8-gold@1|library@1|gold@99|bureaucrat@1|library@1|festival@1|laboratory@10|silver@99|cellar@1"
+      }
+    ],
+    "kingdom_rust": [
+      "Chapel",
+      "Cellar",
+      "Moat",
+      "Bureaucrat",
+      "Throne Room",
+      "Festival",
+      "Council Room",
+      "Laboratory",
+      "Library",
+      "Mine"
+    ],
+    "kingdom_prov": "chapel,cellar,moat,bureaucrat,throne room,festival,council room,laboratory,library,mine",
+    "id": "rand_test_03",
+    "split": "random_test",
+    "wall_s": 387.1
+  },
+  "rand_test_04": {
+    "kingdom": "cellar,chapel,village,workshop,militia,council room,festival,laboratory,library,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20261722,
+    "elapsed_s": 379.07,
+    "best_menu": "e4-d5-p8-witch@2|gold@99|festival@7|witch@1|militia@1|silver@99|cellar@2",
+    "best_interchamber_margin": 3.46,
+    "vs_big_money_win_rate": 0.962,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 3.46,
+        "menu": "e4-d5-p8-witch@2|gold@99|festival@7|witch@1|militia@1|silver@99|cellar@2"
+      },
+      {
+        "chamber": 1,
+        "score": -4.265,
+        "menu": "e3-d5-p8-witch@2|gold@99|festival@9|militia@1|library@2|silver@99|cellar@1"
+      }
+    ],
+    "kingdom_rust": [
+      "Chapel",
+      "Cellar",
+      "Village",
+      "Workshop",
+      "Militia",
+      "Festival",
+      "Council Room",
+      "Laboratory",
+      "Library",
+      "Witch"
+    ],
+    "kingdom_prov": "chapel,cellar,village,workshop,militia,festival,council room,laboratory,library,witch",
+    "id": "rand_test_04",
+    "split": "random_test",
+    "wall_s": 379.2
+  },
+  "rand_test_05": {
+    "kingdom": "cellar,workshop,gardens,militia,remodel,council room,festival,laboratory,market,mine@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20261823,
+    "elapsed_s": 358.07,
+    "best_menu": "e2-d4-p8-gold@99|laboratory@3|militia@2|market@7|laboratory@1|silver@99",
+    "best_interchamber_margin": 0.125,
+    "vs_big_money_win_rate": 0.8692,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 0.125,
+        "menu": "e2-d4-p8-gold@99|laboratory@3|militia@2|market@7|laboratory@1|silver@99"
+      },
+      {
+        "chamber": 1,
+        "score": -0.895,
+        "menu": "e2-d4-p8-gold@99|laboratory@7|council room@1|militia@2|festival@6|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Cellar",
+      "Workshop",
+      "Gardens",
+      "Militia",
+      "Remodel",
+      "Festival",
+      "Market",
+      "Council Room",
+      "Laboratory",
+      "Mine"
+    ],
+    "kingdom_prov": "cellar,workshop,gardens,militia,remodel,festival,market,council room,laboratory,mine",
+    "id": "rand_test_05",
+    "split": "random_test",
+    "wall_s": 358.19
+  },
+  "rand_test_06": {
+    "kingdom": "chapel,moat,gardens,moneylender,remodel,smithy,throne room,festival,laboratory,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20261924,
+    "elapsed_s": 404.01,
+    "best_menu": "e1-d3-p8-witch@1|laboratory@3|gold@99|festival@1|laboratory@1|festival@1|chapel@1|silver@99",
+    "best_interchamber_margin": 4.725,
+    "vs_big_money_win_rate": 0.9317,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 4.725,
+        "menu": "e1-d3-p8-witch@1|laboratory@3|gold@99|festival@1|laboratory@1|festival@1|chapel@1|silver@99"
+      },
+      {
+        "chamber": 1,
+        "score": -4.55,
+        "menu": "e2-d4-p8-witch@1|gold@99|laboratory@2|chapel@1|festival@1|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Chapel",
+      "Moat",
+      "Smithy",
+      "Gardens",
+      "Moneylender",
+      "Remodel",
+      "Throne Room",
+      "Festival",
+      "Laboratory",
+      "Witch"
+    ],
+    "kingdom_prov": "chapel,moat,smithy,gardens,moneylender,remodel,throne room,festival,laboratory,witch",
+    "id": "rand_test_06",
+    "split": "random_test",
+    "wall_s": 404.17
+  },
+  "rand_test_07": {
+    "kingdom": "chapel,moat,workshop,bureaucrat,moneylender,remodel,throne room,festival,library,mine@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262025,
+    "elapsed_s": 360.04,
+    "best_menu": "e3-d5-p8-gold@99|library@1|festival@10|bureaucrat@1|silver@99|moat@1",
+    "best_interchamber_margin": 1.05,
+    "vs_big_money_win_rate": 0.7655,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 1.05,
+        "menu": "e3-d5-p8-gold@99|library@1|festival@10|bureaucrat@1|silver@99|moat@1"
+      },
+      {
+        "chamber": 1,
+        "score": 0.075,
+        "menu": "e2-d4-p8-gold@99|library@1|festival@1|library@1|silver@99|moat@1"
+      }
+    ],
+    "kingdom_rust": [
+      "Chapel",
+      "Moat",
+      "Workshop",
+      "Bureaucrat",
+      "Moneylender",
+      "Remodel",
+      "Throne Room",
+      "Festival",
+      "Library",
+      "Mine"
+    ],
+    "kingdom_prov": "chapel,moat,workshop,bureaucrat,moneylender,remodel,throne room,festival,library,mine",
+    "id": "rand_test_07",
+    "split": "random_test",
+    "wall_s": 360.16
+  },
+  "rand_test_08": {
+    "kingdom": "cellar,village,gardens,moneylender,smithy,throne room,council room,library,market,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262126,
+    "elapsed_s": 337.75,
+    "best_menu": "e3-d4-p8-witch@2|gold@99|silver@7|gardens@2|silver@99|cellar@1",
+    "best_interchamber_margin": 2.955,
+    "vs_big_money_win_rate": 0.9555,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": -1.785,
+        "menu": "e3-d4-p8-witch@1|gold@99|witch@1|market@3|silver@99|cellar@1"
+      },
+      {
+        "chamber": 1,
+        "score": 2.955,
+        "menu": "e3-d4-p8-witch@2|gold@99|silver@7|gardens@2|silver@99|cellar@1"
+      }
+    ],
+    "kingdom_rust": [
+      "Cellar",
+      "Village",
+      "Smithy",
+      "Gardens",
+      "Moneylender",
+      "Throne Room",
+      "Market",
+      "Council Room",
+      "Library",
+      "Witch"
+    ],
+    "kingdom_prov": "cellar,village,smithy,gardens,moneylender,throne room,market,council room,library,witch",
+    "id": "rand_test_08",
+    "split": "random_test",
+    "wall_s": 337.87
+  },
+  "rand_test_09": {
+    "kingdom": "cellar,moat,village,workshop,militia,remodel,throne room,market,mine,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262227,
+    "elapsed_s": 381.32,
+    "best_menu": "e3-d4-p8-witch@1|gold@99|moat@1|witch@1|market@10|silver@99|cellar@1",
+    "best_interchamber_margin": 3.355,
+    "vs_big_money_win_rate": 0.9147,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": -2.825,
+        "menu": "e3-d4-p8-witch@1|gold@99|witch@2|moat@1|market@1|silver@99|cellar@1"
+      },
+      {
+        "chamber": 1,
+        "score": 3.355,
+        "menu": "e3-d4-p8-witch@1|gold@99|moat@1|witch@1|market@10|silver@99|cellar@1"
+      }
+    ],
+    "kingdom_rust": [
+      "Cellar",
+      "Moat",
+      "Village",
+      "Workshop",
+      "Militia",
+      "Remodel",
+      "Throne Room",
+      "Market",
+      "Mine",
+      "Witch"
+    ],
+    "kingdom_prov": "cellar,moat,village,workshop,militia,remodel,throne room,market,mine,witch",
+    "id": "rand_test_09",
+    "split": "random_test",
+    "wall_s": 381.46
+  },
+  "rand_test_10": {
+    "kingdom": "cellar,moat,village,militia,moneylender,smithy,throne room,council room,laboratory,library@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262328,
+    "elapsed_s": 376.53,
+    "best_menu": "e2-d4-p8-gold@99|library@1|smithy@1|silver@99",
+    "best_interchamber_margin": 9.62,
+    "vs_big_money_win_rate": 0.7382,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 9.62,
+        "menu": "e2-d4-p8-gold@99|library@1|smithy@1|silver@99"
+      },
+      {
+        "chamber": 1,
+        "score": -9.555,
+        "menu": "e2-d4-p8-gold@99|library@2|militia@1|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Cellar",
+      "Moat",
+      "Village",
+      "Smithy",
+      "Militia",
+      "Moneylender",
+      "Throne Room",
+      "Council Room",
+      "Laboratory",
+      "Library"
+    ],
+    "kingdom_prov": "cellar,moat,village,smithy,militia,moneylender,throne room,council room,laboratory,library",
+    "id": "rand_test_10",
+    "split": "random_test",
+    "wall_s": 376.64
+  },
+  "rand_test_11": {
+    "kingdom": "cellar,chapel,moat,village,workshop,gardens,smithy,throne room,festival,library@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262429,
+    "elapsed_s": 361.39,
+    "best_menu": "e2-d4-p8-gold@99|library@1|festival@9|smithy@1|silver@99|cellar@10",
+    "best_interchamber_margin": 2.435,
+    "vs_big_money_win_rate": 0.774,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 2.435,
+        "menu": "e2-d4-p8-gold@99|library@1|festival@9|smithy@1|silver@99|cellar@10"
+      },
+      {
+        "chamber": 1,
+        "score": -3.34,
+        "menu": "e2-d4-p8-gold@99|smithy@1|festival@1|library@1|festival@8|silver@99|cellar@1"
+      }
+    ],
+    "kingdom_rust": [
+      "Chapel",
+      "Cellar",
+      "Moat",
+      "Village",
+      "Workshop",
+      "Smithy",
+      "Gardens",
+      "Throne Room",
+      "Festival",
+      "Library"
+    ],
+    "kingdom_prov": "chapel,cellar,moat,village,workshop,smithy,gardens,throne room,festival,library",
+    "id": "rand_test_11",
+    "split": "random_test",
+    "wall_s": 361.52
+  },
+  "rand_test_12": {
+    "kingdom": "cellar,village,workshop,moneylender,remodel,smithy,throne room,laboratory,mine,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262530,
+    "elapsed_s": 347.96,
+    "best_menu": "e3-d5-p8-witch@1|gold@99|witch@2|silver@99|cellar@2",
+    "best_interchamber_margin": -0.61,
+    "vs_big_money_win_rate": 0.9513,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": -0.61,
+        "menu": "e3-d5-p8-witch@1|gold@99|witch@2|silver@99|cellar@2"
+      },
+      {
+        "chamber": 1,
+        "score": -1.23,
+        "menu": "e4-d5-p8-witch@2|gold@99|witch@1|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Cellar",
+      "Village",
+      "Workshop",
+      "Smithy",
+      "Moneylender",
+      "Remodel",
+      "Throne Room",
+      "Laboratory",
+      "Mine",
+      "Witch"
+    ],
+    "kingdom_prov": "cellar,village,workshop,smithy,moneylender,remodel,throne room,laboratory,mine,witch",
+    "id": "rand_test_12",
+    "split": "random_test",
+    "wall_s": 348.08
+  },
+  "rand_test_13": {
+    "kingdom": "workshop,militia,moneylender,smithy,throne room,festival,laboratory,library,mine,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262631,
+    "elapsed_s": 370.23,
+    "best_menu": "e4-d5-p8-witch@1|gold@99|witch@1|militia@1|festival@10|silver@99",
+    "best_interchamber_margin": 4.275,
+    "vs_big_money_win_rate": 0.96,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 4.275,
+        "menu": "e4-d5-p8-witch@1|gold@99|witch@1|militia@1|festival@10|silver@99"
+      },
+      {
+        "chamber": 1,
+        "score": -3.96,
+        "menu": "e4-d5-p8-witch@2|gold@99|festival@2|library@1|laboratory@1|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Workshop",
+      "Smithy",
+      "Militia",
+      "Moneylender",
+      "Throne Room",
+      "Festival",
+      "Laboratory",
+      "Library",
+      "Mine",
+      "Witch"
+    ],
+    "kingdom_prov": "workshop,smithy,militia,moneylender,throne room,festival,laboratory,library,mine,witch",
+    "id": "rand_test_13",
+    "split": "random_test",
+    "wall_s": 370.41
+  },
+  "rand_test_14": {
+    "kingdom": "chapel,village,bureaucrat,gardens,remodel,council room,festival,laboratory,market,mine@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262732,
+    "elapsed_s": 384.8,
+    "best_menu": "e3-d5-p8-gold@99|bureaucrat@1|council room@1|silver@99",
+    "best_interchamber_margin": -0.53,
+    "vs_big_money_win_rate": 0.7468,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": -0.53,
+        "menu": "e3-d5-p8-gold@99|bureaucrat@1|council room@1|silver@99"
+      },
+      {
+        "chamber": 1,
+        "score": -0.57,
+        "menu": "e3-d5-p8-gold@99|bureaucrat@1|council room@1|laboratory@3|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Chapel",
+      "Village",
+      "Gardens",
+      "Bureaucrat",
+      "Remodel",
+      "Festival",
+      "Market",
+      "Council Room",
+      "Laboratory",
+      "Mine"
+    ],
+    "kingdom_prov": "chapel,village,gardens,bureaucrat,remodel,festival,market,council room,laboratory,mine",
+    "id": "rand_test_14",
+    "split": "random_test",
+    "wall_s": 384.91
+  },
+  "rand_test_16": {
+    "kingdom": "moat,village,workshop,moneylender,remodel,smithy,throne room,council room,laboratory,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262934,
+    "elapsed_s": 332.04,
+    "best_menu": "e3-d4-p8-witch@1|gold@99|witch@1|silver@99|moat@7",
+    "best_interchamber_margin": 5.85,
+    "vs_big_money_win_rate": 0.954,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 5.85,
+        "menu": "e3-d4-p8-witch@1|gold@99|witch@1|silver@99|moat@7"
+      },
+      {
+        "chamber": 1,
+        "score": -4.575,
+        "menu": "e3-d4-p8-witch@1|gold@99|witch@1|laboratory@10|council room@1|silver@99"
+      }
+    ],
+    "kingdom_rust": [
+      "Moat",
+      "Village",
+      "Workshop",
+      "Smithy",
+      "Moneylender",
+      "Remodel",
+      "Throne Room",
+      "Council Room",
+      "Laboratory",
+      "Witch"
+    ],
+    "kingdom_prov": "moat,village,workshop,smithy,moneylender,remodel,throne room,council room,laboratory,witch",
+    "id": "rand_test_16",
+    "split": "random_test",
+    "wall_s": 332.14
+  },
+  "rand_test_15": {
+    "kingdom": "cellar,village,workshop,gardens,moneylender,smithy,throne room,library,market,witch@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20262833,
+    "elapsed_s": 360.15,
+    "best_menu": "e3-d4-p8-witch@1|gold@99|witch@1|market@3|silver@99|cellar@9",
+    "best_interchamber_margin": 0.105,
+    "vs_big_money_win_rate": 0.9585,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 0.105,
+        "menu": "e3-d4-p8-witch@1|gold@99|witch@1|market@3|silver@99|cellar@9"
+      },
+      {
+        "chamber": 1,
+        "score": -0.47,
+        "menu": "e3-d4-p8-witch@1|gold@99|witch@1|market@5|library@10|silver@99|cellar@2"
+      }
+    ],
+    "kingdom_rust": [
+      "Cellar",
+      "Village",
+      "Workshop",
+      "Smithy",
+      "Gardens",
+      "Moneylender",
+      "Throne Room",
+      "Market",
+      "Library",
+      "Witch"
+    ],
+    "kingdom_prov": "cellar,village,workshop,smithy,gardens,moneylender,throne room,market,library,witch",
+    "id": "rand_test_15",
+    "split": "random_test",
+    "wall_s": 360.3
+  },
+  "rand_test_17": {
+    "kingdom": "cellar,chapel,moat,workshop,gardens,moneylender,remodel,throne room,council room,festival@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20263035,
+    "elapsed_s": 359.95,
+    "best_menu": "e2-d4-p8-gold@99|silver@1|council room@1|silver@99|moat@1",
+    "best_interchamber_margin": 0.645,
+    "vs_big_money_win_rate": 0.711,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 0.645,
+        "menu": "e2-d4-p8-gold@99|silver@1|council room@1|silver@99|moat@1"
+      },
+      {
+        "chamber": 1,
+        "score": -0.725,
+        "menu": "e2-d4-p8-gold@99|council room@1|silver@99|moat@1"
+      }
+    ],
+    "kingdom_rust": [
+      "Chapel",
+      "Cellar",
+      "Moat",
+      "Workshop",
+      "Gardens",
+      "Moneylender",
+      "Remodel",
+      "Throne Room",
+      "Festival",
+      "Council Room"
+    ],
+    "kingdom_prov": "chapel,cellar,moat,workshop,gardens,moneylender,remodel,throne room,festival,council room",
+    "id": "rand_test_17",
+    "split": "random_test",
+    "wall_s": 360.07
+  },
+  "rand_test_18": {
+    "kingdom": "cellar,moat,village,bureaucrat,gardens,moneylender,smithy,throne room,laboratory,market@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20263136,
+    "elapsed_s": 422.02,
+    "best_menu": "e2-d4-p8-gold@99|smithy@1|market@1|laboratory@10|silver@99|cellar@1",
+    "best_interchamber_margin": 0.66,
+    "vs_big_money_win_rate": 0.7445,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 0.66,
+        "menu": "e2-d4-p8-gold@99|smithy@1|market@1|laboratory@10|silver@99|cellar@1"
+      },
+      {
+        "chamber": 1,
+        "score": -0.525,
+        "menu": "e2-d4-p8-gold@99|smithy@1|silver@1|market@4|silver@99|cellar@1"
+      }
+    ],
+    "kingdom_rust": [
+      "Cellar",
+      "Moat",
+      "Village",
+      "Smithy",
+      "Gardens",
+      "Bureaucrat",
+      "Moneylender",
+      "Throne Room",
+      "Market",
+      "Laboratory"
+    ],
+    "kingdom_prov": "cellar,moat,village,smithy,gardens,bureaucrat,moneylender,throne room,market,laboratory",
+    "id": "rand_test_18",
+    "split": "random_test",
+    "wall_s": 422.14
+  },
+  "rand_test_19": {
+    "kingdom": "cellar,village,workshop,bureaucrat,militia,remodel,throne room,festival,library,market@RandomSplit@NoProsperity",
+    "gens": 32,
+    "chambers": 2,
+    "seed": 20263237,
+    "elapsed_s": 266.37,
+    "best_menu": "e2-d4-p8-gold@99|library@1|festival@6|militia@1|market@1|silver@99|cellar@5",
+    "best_interchamber_margin": 0.585,
+    "vs_big_money_win_rate": 0.833,
+    "chamber_leaders": [
+      {
+        "chamber": 0,
+        "score": 0.585,
+        "menu": "e2-d4-p8-gold@99|library@1|festival@6|militia@1|market@1|silver@99|cellar@5"
+      },
+      {
+        "chamber": 1,
+        "score": -0.13,
+        "menu": "e2-d4-p8-gold@12|library@1|gold@99|festival@2|market@10|militia@1|silver@99|cellar@1"
+      }
+    ],
+    "kingdom_rust": [
+      "Cellar",
+      "Village",
+      "Workshop",
+      "Bureaucrat",
+      "Militia",
+      "Remodel",
+      "Throne Room",
+      "Festival",
+      "Market",
+      "Library"
+    ],
+    "kingdom_prov": "cellar,village,workshop,bureaucrat,militia,remodel,throne room,festival,market,library",
+    "id": "rand_test_19",
+    "split": "random_test",
+    "wall_s": 266.46
+  }
+}
