@@ -645,5 +645,77 @@ def test_attack_interrupt_credit_and_random_26_card_smoke(tmp_path):
     assert upds[1]["lr"] == pytest.approx(3e-4, rel=1e-4)
     assert upds[2]["lr"] < upds[1]["lr"]
     assert len(evals) == 1
-    for key in ("k1/engine", "k2/gardens_rush", "fg/big_money_best", "rand_dev/big_money_best"):
+    for key in ("k1/engine", "k2/gardens_rush", "fg/big_money_best", "fc/big_money_best", "rand_dev/big_money_best"):
         assert key in evals[0]["scores"] and key in evals[0]["ema_scores"]
+    assert "buy_probs_26" in evals[0] and len(evals[0]["buy_probs_26"]) > 0
+
+
+def test_exploration_annealing_and_max_games_schedule(tmp_path: Path) -> None:
+    import json
+    import subprocess
+    import sys
+    from python.train_ppo import _flat_then_cosine
+
+    # Unit check of flat-then-cosine schedule helper
+    assert _flat_then_cosine(0.02, 0.005, 0.0, 0.5) == pytest.approx(0.02)
+    assert _flat_then_cosine(0.02, 0.005, 0.5, 0.5) == pytest.approx(0.02)
+    assert _flat_then_cosine(0.02, 0.005, 0.75, 0.5) == pytest.approx(0.0125)
+    assert _flat_then_cosine(0.02, 0.005, 1.0, 0.5) == pytest.approx(0.005)
+    assert _flat_then_cosine(0.02, None, 0.9, 0.5) == pytest.approx(0.02)
+
+    # Unit check of live VecEnv random_opening_prob setter
+    env = de.VecEnv(num_envs=4, base_seed=1, random_opening_prob=0.4, kingdom="random_train")
+    assert env.random_opening_prob == pytest.approx(0.4)
+    env.set_random_opening_prob(0.05)
+    assert env.random_opening_prob == pytest.approx(0.05)
+    with pytest.raises(ValueError):
+        env.set_random_opening_prob(1.5)
+
+    # End-to-end CLI check with --max-games + full joint cosine annealing
+    run_dir = tmp_path / "anneal_smoke"
+    cmd = [
+        sys.executable,
+        "python/train_ppo.py",
+        "--kingdom", "random_train",
+        "--seed", "9",
+        "--d-model", "64",
+        "--n-heads", "4",
+        "--n-layers", "2",
+        "--device", "cpu",
+        "--num-envs", "8",
+        "--rollout-steps", "512",
+        "--epochs", "2",
+        "--minibatch-size", "128",
+        "--max-games", "20",
+        "--lr", "2e-4",
+        "--lr-end", "2e-5",
+        "--ent-coef", "0.02",
+        "--ent-coef-end", "0.005",
+        "--opening-ent-coef", "0.05",
+        "--opening-ent-coef-end", "0.008",
+        "--random-opening-prob", "0.40",
+        "--random-opening-prob-end", "0.05",
+        "--lr-decay-start-frac", "0.25",
+        "--eval-every", "0",
+        "--eval-every-minutes", "0",
+        "--eval-pairs", "2",
+        "--no-save-replays",
+        "--run-dir", str(run_dir),
+    ]
+    subprocess.run(cmd, capture_output=True, text=True, check=True)
+    rows = [json.loads(line) for line in (run_dir / "metrics.jsonl").read_text().splitlines() if line.strip()]
+    upds = [r for r in rows if r["type"] == "update"]
+    evals = [r for r in rows if r["type"] == "eval"]
+    assert len(upds) >= 2
+    assert upds[-1]["total_games"] >= 20
+    assert upds[0]["lr"] == pytest.approx(2e-4, rel=1e-4)
+    assert upds[0]["ent_coef"] == pytest.approx(0.02, rel=1e-4)
+    assert upds[0]["opening_ent_coef"] == pytest.approx(0.05, rel=1e-4)
+    assert upds[0]["random_opening_prob"] == pytest.approx(0.40, rel=1e-4)
+    assert upds[-1]["lr"] < upds[0]["lr"]
+    assert upds[-1]["ent_coef"] < upds[0]["ent_coef"]
+    assert upds[-1]["opening_ent_coef"] < upds[0]["opening_ent_coef"]
+    assert upds[-1]["random_opening_prob"] < upds[0]["random_opening_prob"]
+    assert len(evals) == 1
+    assert "fc/big_money_best" in evals[0]["scores"]
+    assert "buy_probs_26" in evals[0]

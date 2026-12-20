@@ -310,6 +310,22 @@ impl PyVecEnv {
         self.envs.len()
     }
 
+    #[getter]
+    fn random_opening_prob(&self) -> f64 {
+        self.random_opening_prob
+    }
+
+    /// Update the probability that newly auto-reset games use Turn 1-2 random exploring starts.
+    fn set_random_opening_prob(&mut self, prob: f64) -> PyResult<()> {
+        if !(0.0..=1.0).contains(&prob) {
+            return Err(PyValueError::new_err(
+                "random_opening_prob must be in [0.0, 1.0]",
+            ));
+        }
+        self.random_opening_prob = prob;
+        Ok(())
+    }
+
     /// Names of the 17 active supply piles on the primary board (slots 0..17).
     fn card_names(&self) -> Vec<String> {
         self.board_source

@@ -262,6 +262,22 @@ def _inspect_turn1_openings(
     return summary
 
 
+def _flat_then_cosine(
+    start_val: float,
+    end_val: float | None,
+    prog: float,
+    decay_start_frac: float,
+) -> float:
+    """Hold `start_val` flat until `decay_start_frac`, then cosine-anneal to `end_val`."""
+    if end_val is None or end_val == start_val or float(decay_start_frac) >= 1.0:
+        return float(start_val)
+    start_f = max(0.0, float(decay_start_frac))
+    if prog <= start_f:
+        return float(start_val)
+    decay_prog = min(1.0, (prog - start_f) / max(1.0 - start_f, 1e-6))
+    return float(end_val + 0.5 * (start_val - end_val) * (1.0 + math.cos(math.pi * decay_prog)))
+
+
 def _eval_suites_for_kingdom(kingdom: str) -> List[tuple[str, str, tuple[str, ...]]]:
     """Return list of (prefix, kingdom_arg, bots) evaluation suites."""
     low = kingdom.strip().lower()
@@ -271,6 +287,7 @@ def _eval_suites_for_kingdom(kingdom: str) -> List[tuple[str, str, tuple[str, ..
             ("k1", "kingdom1", ("big_money", "big_money_smithy", "engine")),
             ("k2", "kingdom2", ("big_money", "big_money_smithy", "gardens_rush")),
             ("fg", "first_game", ("big_money", "big_money_best")),
+            ("fc", "full_coverage", ("big_money", "big_money_best")),
             ("rand_dev", "random_train", ("big_money", "big_money_best")),
         ]
     if low in ("random_test", "test", "base2e_test", "heldout_test"):
@@ -328,6 +345,72 @@ def _eval_model_suites(
                 flush=True,
             )
     return report
+
+
+def _inspect_kingdom_buy_probs(
+    model: DominionTransformer,
+    device: torch.device,
+    precision: str,
+    num_games: int = 64,
+    base_seed: int = 95_000_000,
+    rust_threads: int = 0,
+) -> Dict[str, float]:
+    """Measure live stochastic P(buy | affordable) per Kingdom card across random_train dev boards."""
+    all_names = [
+        "Copper", "Silver", "Gold", "Estate", "Duchy", "Province", "Curse",
+        "Chapel", "Cellar", "Harbinger", "Merchant", "Vassal", "Village", "Poacher",
+        "Smithy", "Festival", "Market", "Workshop", "Gardens", "Moat", "Bureaucrat",
+        "Militia", "Moneylender", "Remodel", "Throne Room", "Bandit", "Council Room",
+        "Laboratory", "Library", "Mine", "Sentry", "Witch", "Artisan",
+    ]
+    model.eval()
+    seeds = [base_seed + i for i in range(num_games)]
+    env = de.VecEnv.from_seeds(
+        seeds, max_turns_per_player=60, auto_reset=False, rust_threads=rust_threads, kingdom="random_train"
+    )
+    obs = env.observe()
+    gen = torch.Generator(device=device if device.type == "cuda" else torch.device("cpu")).manual_seed(base_seed ^ 0x5A5A)
+    prob_sums = np.zeros(len(all_names), dtype=np.float64)
+    prob_counts = np.zeros(len(all_names), dtype=np.int64)
+    done_count = 0
+    while done_count < num_games:
+        active = ~obs["is_over"]
+        if not np.any(active):
+            break
+        idx = np.nonzero(active)[0]
+        with torch.no_grad(), autocast_context(device, precision):
+            c_t = torch.from_numpy(obs["pile_card_ids"][idx]).to(device, non_blocking=True)
+            p_t = torch.from_numpy(obs["pile_feats"][idx]).to(device, non_blocking=True)
+            g_t = torch.from_numpy(obs["global_feats"][idx]).to(device, non_blocking=True)
+            m_t = torch.from_numpy(obs["legal_mask"][idx]).to(device, non_blocking=True)
+            logits, _ = model(p_t, g_t, pile_card_ids=c_t)
+            probs, _, _ = masked_policy_stats(logits, m_t)
+            acts_t = torch.multinomial(probs, num_samples=1, generator=gen).squeeze(-1)
+        probs_np = probs.cpu().numpy()
+        acts = np.full(num_games, de.ACTION_PASS, dtype=np.int64)
+        acts[idx] = acts_t.cpu().numpy().astype(np.int64)
+
+        is_buy = obs["global_feats"][idx, 3] > 0.5
+        if np.any(is_buy):
+            b_pos = np.nonzero(is_buy)[0]
+            b_env = idx[b_pos]
+            cids = obs["pile_card_ids"][b_env, 7:17]
+            aff = obs["legal_mask"][b_env, 7:17]
+            bp = probs_np[b_pos, 7:17]
+            sel_cids = cids[aff]
+            sel_bp = bp[aff]
+            np.add.at(prob_sums, sel_cids, sel_bp)
+            np.add.at(prob_counts, sel_cids, 1)
+
+        out = env.step(acts)
+        obs = out["obs"]
+        done_count += len(out["finished"])
+
+    return {
+        all_names[cid]: round(float(prob_sums[cid] / prob_counts[cid]), 4)
+        for cid in range(7, len(all_names))
+        if prob_counts[cid] > 0
+    }
 
 
 def _run_checkpoint_eval(
@@ -433,6 +516,21 @@ def _run_checkpoint_eval(
         else:
             openings_by_suite = op  # preserve flat schema for single-kingdom runs
 
+    buy_probs_26: Dict[str, float] | None = None
+    if args.kingdom.strip().lower() in ("random_train", "train", "base2e_train", "random", "random_any", "base2e"):
+        buy_probs_26 = _inspect_kingdom_buy_probs(
+            model,
+            device=device,
+            precision=args.precision,
+            num_games=64,
+            base_seed=95_000_000,
+            rust_threads=args.rust_threads,
+        )
+        ordered = sorted(buy_probs_26.items(), key=lambda kv: kv[1], reverse=True)
+        top_s = ", ".join(f"{k} {v*100:.1f}%" for k, v in ordered[:6])
+        bot_s = ", ".join(f"{k} {v*100:.2f}%" for k, v in ordered[-6:])
+        print(f"  26-card P(buy|afford) top6: {top_s} | bot6: {bot_s}", flush=True)
+
     eval_sec = time.perf_counter() - t_eval0
     out_eval = {"live": eval_report, "ema": ema_report} if ema_report is not None else eval_report
     (ckpt_dir / f"eval_upd{upd:05d}.json").write_text(json.dumps(out_eval, indent=2), encoding="utf-8")
@@ -449,6 +547,8 @@ def _run_checkpoint_eval(
         "ci95_high": {k: round(v["ci95_high"], 4) for k, v in eval_report.items()},
         "turn1_openings": openings_by_suite,
     }
+    if buy_probs_26 is not None:
+        row["buy_probs_26"] = buy_probs_26
     if ema_report is not None:
         row["ema_scores"] = {k: round(v["mean_score"], 4) for k, v in ema_report.items()}
         row["ema_ci95_low"] = {k: round(v["ci95_low"], 4) for k, v in ema_report.items()}
@@ -469,21 +569,25 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--rust-threads", type=int, default=0)
     p.add_argument("--max-turns", type=int, default=100)
     p.add_argument("--rollout-steps", type=int, default=16384)
-    p.add_argument("--updates", type=int, default=0, help="Max updates (0 = unlimited when --max-minutes > 0)")
+    p.add_argument("--updates", type=int, default=0, help="Max updates (0 = unlimited when --max-minutes or --max-games > 0)")
     p.add_argument("--max-minutes", type=float, default=0.0, help="Wall-clock budget in minutes (0 = no time cap)")
+    p.add_argument("--max-games", type=int, default=0, help="Total game budget across session/resumes (0 = no game cap; drives schedule progress when set)")
     p.add_argument("--epochs", type=int, default=4)
     p.add_argument("--minibatch-size", type=int, default=1024)
     p.add_argument("--lr", type=float, default=3e-4)
     p.add_argument("--lr-end", type=float, default=None, help="Optional final LR for cosine decay (None = constant --lr)")
-    p.add_argument("--lr-decay-start-frac", type=float, default=0.0, help="Hold LR flat for this fraction of the run before cosine annealing (e.g. 0.6)")
+    p.add_argument("--lr-decay-start-frac", type=float, default=0.0, help="Hold LR/exploration flat for this fraction of the run before cosine annealing (e.g. 0.5)")
     p.add_argument("--ema-decay", type=float, default=0.0, help="Optional EMA shadow-weight decay for eval (e.g. 0.99; 0 = disabled)")
     p.add_argument("--ema-start-upd", type=int, default=100, help="Update index to initialize EMA shadow copy from live weights")
     p.add_argument("--gae-lambda", type=float, default=0.95)
     p.add_argument("--clip-eps", type=float, default=0.2)
     p.add_argument("--vf-coef", type=float, default=0.5)
     p.add_argument("--ent-coef", type=float, default=0.01)
+    p.add_argument("--ent-coef-end", type=float, default=None, help="Optional final ent_coef for cosine annealing (None = constant --ent-coef)")
     p.add_argument("--random-opening-prob", type=float, default=0.0, help="Fraction of training games using random legal Turn 1-2 exploring starts")
+    p.add_argument("--random-opening-prob-end", type=float, default=None, help="Optional final random_opening_prob for cosine annealing (None = constant)")
     p.add_argument("--opening-ent-coef", type=float, default=None, help="Optional entropy coef on Turns 1..opening-turns (defaults to --ent-coef)")
+    p.add_argument("--opening-ent-coef-end", type=float, default=None, help="Optional final opening_ent_coef for cosine annealing (None = constant)")
     p.add_argument("--opening-turns", type=int, default=2)
     p.add_argument("--past-opponent-prob", type=float, default=0.0, help="Fraction of training games played against frozen historical self-play snapshots")
     p.add_argument("--snapshot-every", type=int, default=50, help="Add a frozen policy snapshot to the opponent pool every N updates")
@@ -508,7 +612,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if args.updates <= 0 and args.max_minutes <= 0.0:
+    if args.updates <= 0 and args.max_minutes <= 0.0 and args.max_games <= 0:
         args.updates = 5
 
     torch.manual_seed(args.seed)
@@ -643,13 +747,16 @@ def main() -> None:
         f"Starting PPO self-play | kingdom={args.kingdom} params={n_params/1e6:.2f}M "
         f"(d={cfg.d_model}, L={cfg.n_layers}, H={cfg.n_heads}, ffn={cfg.ffn_dim}) "
         f"device={device} precision={args.precision} compile={args.compile and device.type == 'cuda'} "
-        f"envs={args.num_envs} rollout_steps={args.rollout_steps} mb={args.minibatch_size} "
+        f"envs={args.num_envs} rollout_steps={args.rollout_steps} ep={args.epochs} mb={args.minibatch_size} "
         f"lr={args.lr:.1e}->{args.lr_end if args.lr_end is not None else args.lr:.1e} "
+        f"ent={args.ent_coef:.3f}->{args.ent_coef_end if args.ent_coef_end is not None else args.ent_coef:.3f} "
+        f"open_ent={args.opening_ent_coef if args.opening_ent_coef is not None else args.ent_coef:.3f}->"
+        f"{args.opening_ent_coef_end if args.opening_ent_coef_end is not None else (args.opening_ent_coef if args.opening_ent_coef is not None else args.ent_coef):.3f} "
+        f"rand_open={args.random_opening_prob:.2f}->{args.random_opening_prob_end if args.random_opening_prob_end is not None else args.random_opening_prob:.2f} "
         f"(decay_start={args.lr_decay_start_frac:.2f}) "
         f"ema={args.ema_decay:.3f}(@{args.ema_start_upd}) "
-        f"rand_open={args.random_opening_prob:.2f} open_ent={args.opening_ent_coef if args.opening_ent_coef is not None else args.ent_coef:.3f} "
         f"past_opp={args.past_opponent_prob:.2f} (pool_dev={pool_dev}, k={args.active_opponents_per_rollout}, snap_every={args.snapshot_every}) "
-        f"updates={args.updates or 'inf'} max_min={args.max_minutes or 'inf'} run_dir={run_dir}",
+        f"updates={args.updates or 'inf'} max_min={args.max_minutes or 'inf'} max_games={args.max_games or 'inf'} run_dir={run_dir}",
         flush=True,
     )
 
@@ -662,9 +769,26 @@ def main() -> None:
             break
         if args.max_minutes > 0.0 and (time.perf_counter() - session_start) >= args.max_minutes * 60.0:
             break
+        if args.max_games > 0 and total_games >= args.max_games:
+            break
 
         upd += 1
         session_updates += 1
+
+        if args.max_games > 0:
+            prog = min(1.0, max(0.0, total_games / max(args.max_games, 1)))
+        elif args.updates > 0:
+            prog = min(1.0, max(0.0, (session_updates - 1) / max(args.updates, 1)))
+        elif args.max_minutes > 0.0:
+            prog = min(1.0, max(0.0, (time.perf_counter() - session_start) / (args.max_minutes * 60.0)))
+        else:
+            prog = 0.0
+
+        cur_rop = _flat_then_cosine(
+            args.random_opening_prob, args.random_opening_prob_end, prog, args.lr_decay_start_frac
+        )
+        if args.random_opening_prob_end is not None:
+            env.set_random_opening_prob(cur_rop)
 
         t0 = time.perf_counter()
         batch = collector.collect(
@@ -677,22 +801,18 @@ def main() -> None:
         )
         t_roll = time.perf_counter() - t0
 
-        cur_lr = args.lr
-        if args.lr_end is not None and args.lr_end != args.lr and float(args.lr_decay_start_frac) < 1.0:
-            if args.updates > 0:
-                prog = min(1.0, max(0.0, (session_updates - 1) / max(args.updates, 1)))
-            elif args.max_minutes > 0.0:
-                prog = min(1.0, max(0.0, (time.perf_counter() - session_start) / (args.max_minutes * 60.0)))
-            else:
-                prog = 0.0
-            start_f = max(0.0, float(args.lr_decay_start_frac))
-            if prog <= start_f:
-                cur_lr = args.lr
-            else:
-                decay_prog = min(1.0, (prog - start_f) / max(1.0 - start_f, 1e-6))
-                cur_lr = args.lr_end + 0.5 * (args.lr - args.lr_end) * (1.0 + math.cos(math.pi * decay_prog))
-            for pg in optimizer.param_groups:
-                pg["lr"] = cur_lr
+        cur_lr = _flat_then_cosine(args.lr, args.lr_end, prog, args.lr_decay_start_frac)
+        for pg in optimizer.param_groups:
+            pg["lr"] = cur_lr
+        cur_ent_coef = _flat_then_cosine(args.ent_coef, args.ent_coef_end, prog, args.lr_decay_start_frac)
+        base_open_ent = args.opening_ent_coef if args.opening_ent_coef is not None else args.ent_coef
+        cur_open_ent_coef: float | None
+        if args.opening_ent_coef is not None or args.opening_ent_coef_end is not None:
+            cur_open_ent_coef = _flat_then_cosine(
+                base_open_ent, args.opening_ent_coef_end, prog, args.lr_decay_start_frac
+            )
+        else:
+            cur_open_ent_coef = None
 
         t1 = time.perf_counter()
         metrics = ppo_update(
@@ -705,8 +825,8 @@ def main() -> None:
             minibatch_size=args.minibatch_size,
             clip_eps=args.clip_eps,
             vf_coef=args.vf_coef,
-            ent_coef=args.ent_coef,
-            opening_ent_coef=args.opening_ent_coef,
+            ent_coef=cur_ent_coef,
+            opening_ent_coef=cur_open_ent_coef,
             opening_turns=args.opening_turns,
             rng=rng,
         )
@@ -808,6 +928,9 @@ def main() -> None:
                 "mean_turns": round(batch.mean_turns, 2),
                 "mean_decisions": round(batch.mean_decisions, 1),
                 "lr": round(cur_lr, 7),
+                "ent_coef": round(cur_ent_coef, 5),
+                "opening_ent_coef": round(cur_open_ent_coef if cur_open_ent_coef is not None else cur_ent_coef, 5),
+                "random_opening_prob": round(cur_rop, 4),
                 "pool_size": len(opponent_pool) if opponent_pool is not None else 0,
                 "hist_games": batch.hist_games,
                 "hist_win_rate": round(hist_wr, 4) if hist_wr is not None else None,
@@ -820,8 +943,10 @@ def main() -> None:
             args.eval_every_minutes > 0.0
             and (time.perf_counter() - last_eval_wall) >= args.eval_every_minutes * 60.0
         )
-        is_last = (args.updates > 0 and session_updates >= args.updates) or (
-            args.max_minutes > 0.0 and (time.perf_counter() - session_start) >= args.max_minutes * 60.0
+        is_last = (
+            (args.updates > 0 and session_updates >= args.updates)
+            or (args.max_minutes > 0.0 and (time.perf_counter() - session_start) >= args.max_minutes * 60.0)
+            or (args.max_games > 0 and total_games >= args.max_games)
         )
 
         if hit_upd_eval or hit_time_eval or is_last:
