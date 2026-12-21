@@ -52,6 +52,7 @@ image = (
     .add_local_file("Cargo.lock", "/build/Cargo.lock", copy=True)
     .add_local_dir("src", "/build/src", copy=True)
     .add_local_file("web/index.html", "/build/web/index.html", copy=True)
+    .add_local_file("web/about.html", "/build/web/about.html", copy=True)
     .add_local_file("pyext/Cargo.toml", "/build/pyext/Cargo.toml", copy=True)
     .add_local_file("pyext/Cargo.lock", "/build/pyext/Cargo.lock", copy=True)
     .add_local_file("pyext/pyproject.toml", "/build/pyext/pyproject.toml", copy=True)

@@ -1,7 +1,7 @@
-"""2-layer Transformer policy-value network for 2-player Dominion (18 tokens: 17 piles + 1 global).
+"""Transformer policy-value network for two-player Dominion (17 piles and one global token).
 
-Uses global Card-ID embeddings (`pile_card_ids: [B, 17]`) plus per-card static & dynamic features so
-the same architecture is permutation-invariant over arbitrary 10-card Base Set 2E kingdoms.
+With card IDs supplied, reordering the piles reorders the corresponding action scores
+and leaves the estimated position value unchanged.
 """
 
 from __future__ import annotations

@@ -24,6 +24,7 @@ use crate::replay::{
 use crate::state::{GameState, DEFAULT_MAX_TURNS_PER_PLAYER};
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
+const ABOUT_HTML: &str = include_str!("../web/about.html");
 const ROOM_CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ONLINE_TIMEOUT: Duration = Duration::from_secs(6);
 const STALE_ROOM_TTL: Duration = Duration::from_secs(12 * 60 * 60);
@@ -904,8 +905,13 @@ pub fn run_server(addr: &str, replay_dir: PathBuf) -> Result<(), String> {
         let path = url.split_once('?').map(|(p, _)| p).unwrap_or(url.as_str());
         let method = request.method().clone();
 
-        if method == Method::Get && (path == "/" || path == "/index.html") {
-            let resp = Response::from_string(INDEX_HTML).with_header(
+        let page = match (&method, path) {
+            (&Method::Get, "/" | "/index.html") => Some(INDEX_HTML),
+            (&Method::Get, "/about" | "/about.html") => Some(ABOUT_HTML),
+            _ => None,
+        };
+        if let Some(html) = page {
+            let resp = Response::from_string(html).with_header(
                 Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap(),
             );
             let _ = request.respond(resp);

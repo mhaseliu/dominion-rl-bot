@@ -2,7 +2,7 @@
 name = "dominion"
 version = "0.1.0"
 edition = "2021"
-description = "Fast deterministic 2-player Dominion (Base Set 2E, 17-card pilot) simulator, calibration bots, and GUI server"
+description = "Dominion Base Set (second edition) simulator, self-play environment and local web server"
 
 [dependencies]
 rand_chacha = "0.3"
