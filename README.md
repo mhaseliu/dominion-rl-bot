@@ -1,17 +1,17 @@
 # Learning Dominion through self-play
 
-A single agent learned to play two-player Dominion (Base Set, second edition) over 4.3 million games of self-play. It won more games than [Provincial](https://github.com/techmatt/Provincial) on **15 of 20 new combinations of cards**.
+A single agent learned to play two-player Dominion (Base Set, second edition) over 20 million games of self-play. It won more games than [Provincial](https://github.com/techmatt/Provincial) on **19 of 20 new combinations of cards**.
 
 Provincial optimized a buying strategy for each combination. The same trained agent played all 20 without further training.
 
 | Player | Wins | Draws | Losses | Score |
 |---|---:|---:|---:|---:|
-| Provincial | 1,556 | 116 | 2,328 | 40.35% |
-| **Self-play agent** | **2,328** | 116 | 1,556 | **59.65%** |
+| Provincial | 767 | 65 | 3,168 | 19.99% |
+| **Self-play agent** | **3,168** | 65 | 767 | **80.01%** |
 
 Each player went first in half of the 4,000 games. A win earns one point and a draw earns half a point.
 
-[About](ABOUT.md) · [Experiment log](EXPERIMENTS.md) · [Match results](runs/modal_base2e_3m_seed1/provincial_bench/results.json)
+[About](ABOUT.md) · [Experiment log](EXPERIMENTS.md) · [Match results](runs/gb10_base2e_3m_20m_seed2/provincial_bench/results.json)
 
 ## Check the results
 

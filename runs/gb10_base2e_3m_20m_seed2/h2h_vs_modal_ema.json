@@ -1,0 +1,129 @@
+{
+  "ckpt_a": "runs/gb10_base2e_3m_20m_seed2/checkpoints/latest.pt",
+  "which_a": "ema",
+  "ckpt_b": "runs/modal_base2e_3m_seed1/checkpoints/latest.pt",
+  "which_b": "ema",
+  "elapsed_sec": 148.49,
+  "results": {
+    "random_test": {
+      "kingdom": "random_test",
+      "pairs": 500,
+      "total_games": 1000,
+      "mean_score": 0.746,
+      "ci95_low": 0.72072,
+      "ci95_high": 0.77128,
+      "elo_diff": 187.2,
+      "elo_ci95": [
+        164.7,
+        211.2
+      ],
+      "wins": 726,
+      "losses": 234,
+      "draws": 38,
+      "truncated": 2,
+      "seat0_score": 0.824,
+      "seat1_score": 0.668,
+      "avg_turns": 19.58
+    },
+    "kingdom1": {
+      "kingdom": "kingdom1",
+      "pairs": 100,
+      "total_games": 200,
+      "mean_score": 0.8925,
+      "ci95_low": 0.85234,
+      "ci95_high": 0.93266,
+      "elo_diff": 367.7,
+      "elo_ci95": [
+        304.5,
+        456.6
+      ],
+      "wins": 178,
+      "losses": 21,
+      "draws": 1,
+      "truncated": 0,
+      "seat0_score": 0.94,
+      "seat1_score": 0.845,
+      "avg_turns": 15.41
+    },
+    "kingdom2": {
+      "kingdom": "kingdom2",
+      "pairs": 100,
+      "total_games": 200,
+      "mean_score": 0.935,
+      "ci95_low": 0.90262,
+      "ci95_high": 0.96738,
+      "elo_diff": 463.2,
+      "elo_ci95": [
+        386.8,
+        588.9
+      ],
+      "wins": 186,
+      "losses": 12,
+      "draws": 2,
+      "truncated": 0,
+      "seat0_score": 0.96,
+      "seat1_score": 0.91,
+      "avg_turns": 19.61
+    },
+    "first_game": {
+      "kingdom": "first_game",
+      "pairs": 100,
+      "total_games": 200,
+      "mean_score": 0.9725,
+      "ci95_low": 0.95059,
+      "ci95_high": 0.99441,
+      "elo_diff": 619.4,
+      "elo_ci95": [
+        513.7,
+        900.0
+      ],
+      "wins": 194,
+      "losses": 5,
+      "draws": 1,
+      "truncated": 0,
+      "seat0_score": 1.0,
+      "seat1_score": 0.945,
+      "avg_turns": 17.06
+    },
+    "attack_engine": {
+      "kingdom": "attack_engine",
+      "pairs": 100,
+      "total_games": 200,
+      "mean_score": 0.925,
+      "ci95_low": 0.89053,
+      "ci95_high": 0.95947,
+      "elo_diff": 436.4,
+      "elo_ci95": [
+        364.1,
+        549.7
+      ],
+      "wins": 184,
+      "losses": 14,
+      "draws": 2,
+      "truncated": 0,
+      "seat0_score": 0.96,
+      "seat1_score": 0.89,
+      "avg_turns": 23.62
+    },
+    "full_coverage": {
+      "kingdom": "full_coverage",
+      "pairs": 100,
+      "total_games": 200,
+      "mean_score": 0.8225,
+      "ci95_low": 0.77166,
+      "ci95_high": 0.87334,
+      "elo_diff": 266.4,
+      "elo_ci95": [
+        211.5,
+        335.4
+      ],
+      "wins": 162,
+      "losses": 33,
+      "draws": 4,
+      "truncated": 1,
+      "seat0_score": 0.895,
+      "seat1_score": 0.75,
+      "avg_turns": 14.94
+    }
+  }
+}

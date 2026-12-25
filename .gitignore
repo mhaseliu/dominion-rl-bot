@@ -38,3 +38,10 @@ runs/modal_base2e_3m_seed1/*
 runs/modal_base2e_3m_seed1/provincial_bench/*
 !runs/modal_base2e_3m_seed1/provincial_bench/champions.json
 !runs/modal_base2e_3m_seed1/provincial_bench/results.json
+!runs/gb10_base2e_3m_20m_seed2/
+runs/gb10_base2e_3m_20m_seed2/*
+!runs/gb10_base2e_3m_20m_seed2/heldout_eval_200p.json
+!runs/gb10_base2e_3m_20m_seed2/h2h_vs_modal_ema.json
+!runs/gb10_base2e_3m_20m_seed2/provincial_bench/
+runs/gb10_base2e_3m_20m_seed2/provincial_bench/*
+!runs/gb10_base2e_3m_20m_seed2/provincial_bench/results.json
