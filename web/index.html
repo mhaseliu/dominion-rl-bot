@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Dominion 2E — N-Player Client</title>
+<title>Dominion</title>
 <style>
   :root {
-    --bg-top: #0c1118;
-    --felt-hi: #213038;
-    --felt-lo: #121a20;
-    --panel: #161d26;
-    --panel2: #1f2937;
-    --border: #334155;
-    --text: #e8eef5;
-    --muted: #94a3b8;
-    --gold: #eab308;
+    --bg-top: #0e1513;
+    --felt-hi: #1d2e28;
+    --felt-lo: #101916;
+    --panel: #141e1b;
+    --panel2: #1c2925;
+    --border: rgba(215, 228, 221, 0.14);
+    --text: #edf2ef;
+    --muted: #93a69e;
+    --gold: #d6a94e;
     --legal: #22c55e;
     --chosen: #38bdf8;
     --red-badge: #dc2626;
@@ -33,22 +33,22 @@
 
   /* Top Navigation & Controls Bar */
   .topbar {
-    min-height: 44px;
-    background: #0a0f15;
-    border-bottom: 1px solid #263244;
+    min-height: 46px;
+    background: #0b110f;
+    border-bottom: 1px solid rgba(215, 228, 221, 0.11);
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 4px 12px;
+    gap: 14px;
+    padding: 4px 16px;
     flex-shrink: 0;
     flex-wrap: wrap;
   }
   .brand {
     font-family: Georgia, "Times New Roman", serif;
-    font-weight: 700;
-    font-size: 15px;
-    letter-spacing: 0.8px;
-    color: #f3e0b5;
+    font-weight: 600;
+    font-size: 16px;
+    letter-spacing: 0.2px;
+    color: #f3ead8;
     white-space: nowrap;
   }
   .mode-tabs {
@@ -92,30 +92,40 @@
     white-space: nowrap;
   }
   select, input[type="number"], input[type="text"], input[type="file"], button {
-    background: #1c2635;
+    background: #182521;
     color: var(--text);
-    border: 1px solid #34445c;
-    border-radius: 4px;
-    padding: 4px 8px;
-    font-size: 11.5px;
+    border: 1px solid rgba(215, 228, 221, 0.16);
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 12px;
   }
-  button { cursor: pointer; font-weight: 600; transition: border-color 0.1s ease, filter 0.1s ease; }
-  button:hover:not(:disabled) { border-color: #eab308; filter: brightness(1.06); }
+  button { cursor: pointer; font-weight: 600; transition: border-color 0.12s ease, background 0.12s ease, filter 0.12s ease; }
+  button:hover:not(:disabled) { border-color: rgba(214, 169, 78, 0.65); filter: brightness(1.05); }
   button:disabled { opacity: 0.42; cursor: not-allowed; }
   button.btn-gold {
-    background: linear-gradient(180deg, #eab308, #b45309);
-    color: #111827;
-    border-color: #fde047;
-    font-weight: 800;
-    padding: 5px 12px;
+    background: #d4a64a;
+    color: #141a17;
+    border-color: #e3bc69;
+    font-weight: 700;
+    padding: 6px 14px;
+  }
+  button.btn-gold:hover:not(:disabled) {
+    background: #dfb45b;
+    border-color: #ecc97b;
+    filter: none;
   }
   button.btn-blue {
-    background: linear-gradient(180deg, #3b82f6, #1d4ed8);
-    color: #fff;
-    border-color: #93c5fd;
-    font-weight: 700;
-    padding: 6px 13px;
+    background: #274c3e;
+    color: #edf5f0;
+    border-color: rgba(134, 239, 172, 0.35);
+    font-weight: 600;
+    padding: 6px 14px;
     font-size: 12px;
+  }
+  button.btn-blue:hover:not(:disabled) {
+    background: #2f5c4b;
+    border-color: rgba(134, 239, 172, 0.55);
+    filter: none;
   }
   button.btn-green {
     background: linear-gradient(180deg, #22c55e, #15803d);
@@ -1077,27 +1087,29 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 20px 18px 28px;
-    gap: 14px;
+    padding: 36px 18px 40px;
+    gap: 18px;
     overflow-y: auto;
   }
-  .lobby-header { text-align: center; max-width: 780px; }
+  .lobby-header { text-align: center; max-width: 440px; }
   .lobby-header h2 {
-    margin: 0 0 5px;
+    margin: 0 0 6px;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 22px;
-    color: #f3e0b5;
+    font-weight: 500;
+    font-size: 28px;
+    letter-spacing: -0.2px;
+    color: #f3ead8;
   }
-  .lobby-header p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .lobby-header p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
   .mp-error {
-    background: rgba(127, 29, 29, 0.75);
-    border: 1px solid #f87171;
+    background: rgba(127, 29, 29, 0.7);
+    border: 1px solid rgba(248, 113, 113, 0.65);
     color: #fecaca;
-    padding: 8px 14px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    max-width: 900px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    max-width: 440px;
     width: 100%;
     text-align: center;
   }
@@ -1106,92 +1118,96 @@
     border: 1px solid #38bdf8;
     color: #e0f2fe;
     padding: 8px 14px;
-    border-radius: 6px;
+    border-radius: 8px;
     font-size: 12.5px;
     font-weight: 600;
-    max-width: 900px;
+    max-width: 440px;
     width: 100%;
     text-align: center;
   }
-  .lobby-grid {
-    display: grid;
-    grid-template-columns: minmax(340px, 560px) minmax(250px, 310px);
-    gap: 16px;
+  .lobby-single {
     width: 100%;
-    max-width: 900px;
-    align-items: start;
-  }
-  @media (max-width: 820px) {
-    .lobby-grid { grid-template-columns: 1fr; max-width: 520px; }
+    max-width: 440px;
   }
   .lobby-card {
-    background: rgba(16, 22, 30, 0.93);
-    border: 1px solid #334155;
-    border-radius: 10px;
-    padding: 16px 18px;
+    background: rgba(16, 24, 21, 0.92);
+    border: 1px solid rgba(215, 228, 221, 0.14);
+    border-radius: 14px;
+    padding: 22px 24px 24px;
     display: flex;
     flex-direction: column;
-    gap: 11px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    gap: 15px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
   }
-  .lobby-card.highlight {
-    border-color: #eab308;
-    box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.35), 0 12px 30px rgba(0, 0, 0, 0.5);
+  .lobby-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    background: rgba(10, 16, 14, 0.75);
+    border: 1px solid rgba(215, 228, 221, 0.1);
+    border-radius: 9px;
+    padding: 3px;
   }
-  .lobby-card h3 {
-    margin: 0;
-    font-family: Georgia, serif;
-    font-size: 16px;
-    color: #f8e187;
-  }
-  .quick-chips {
-    display: flex;
-    gap: 5px;
-    flex-wrap: wrap;
-  }
-  .chip-btn {
-    background: #141e2e;
-    border: 1px solid #334155;
-    color: #cbd5e1;
-    border-radius: 999px;
-    padding: 3px 9px;
-    font-size: 11px;
+  .lobby-tab {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12.5px;
     font-weight: 600;
   }
-  .chip-btn.active {
-    background: #1e3a5f;
-    border-color: #38bdf8;
-    color: #f0f9ff;
+  .lobby-tab:hover:not(:disabled) {
+    color: var(--text);
+    border: none;
+    filter: none;
+  }
+  .lobby-tab.active {
+    background: rgba(38, 56, 49, 0.9);
+    color: #f3ead8;
   }
   .field-group {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
   }
   .field-group label {
-    font-size: 10.5px;
-    font-weight: 700;
-    color: #94a3b8;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.2px;
   }
   .field-group input, .field-group select {
     width: 100%;
-    padding: 6px 9px;
-    font-size: 12.5px;
-    border-radius: 5px;
-    background: #0f172a;
-    border: 1px solid #334155;
-    color: #f1f5f9;
+    padding: 9px 11px;
+    font-size: 13px;
+    border-radius: 8px;
+    background: rgba(11, 17, 15, 0.85);
+    border: 1px solid rgba(215, 228, 221, 0.15);
+    color: var(--text);
   }
   .field-group input:focus, .field-group select:focus {
     outline: none;
-    border-color: #eab308;
+    border-color: rgba(214, 169, 78, 0.75);
   }
   .field-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: 12px;
+  }
+  .lobby-primary-btn {
+    width: 100%;
+    padding: 11px 16px !important;
+    font-size: 13.5px !important;
+    border-radius: 8px !important;
+    margin-top: 2px;
+  }
+  .lobby-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
   }
   .seat-rows {
     display: flex;
@@ -1867,9 +1883,9 @@
   .lang-toggle {
     display: inline-flex;
     align-items: center;
-    background: #141c26;
-    border: 1px solid #2b384c;
-    border-radius: 6px;
+    background: rgba(16, 24, 21, 0.9);
+    border: 1px solid rgba(215, 228, 221, 0.14);
+    border-radius: 7px;
     padding: 2px;
     gap: 2px;
     flex-shrink: 0;
@@ -1880,15 +1896,15 @@
     border: none;
     color: var(--muted);
     padding: 3px 8px;
-    border-radius: 4px;
+    border-radius: 5px;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
     line-height: 1.2;
   }
   .lang-btn.active {
-    background: #273449;
-    color: #f8fafc;
+    background: rgba(38, 56, 49, 0.9);
+    color: #f3ead8;
   }
 </style>
 </head>
@@ -1896,7 +1912,7 @@
 <div class="app-shell">
   <!-- TOP NAVIGATION & GAME CONTROLS -->
   <div class="topbar">
-    <div class="brand" style="cursor:pointer" onclick="if(activeTab!=='game') exitRlTools()">DOMINION</div>
+    <div class="brand" style="cursor:pointer" onclick="if(activeTab!=='game') exitRlTools()">Dominion</div>
     <div id="dev-mode-tabs" class="mode-tabs hidden">
       <button id="tab-game" class="tab-btn active" onclick="exitRlTools()">Play Game</button>
       <button id="tab-pilot" class="tab-btn" onclick="switchTab('pilot')">RL Pilot Bots</button>
@@ -2090,17 +2106,21 @@ const UI_TEXT = {
     copyInviteTip: 'Click to copy invite link',
     soundTip: 'Turn sound on/off',
     linkCopied: 'Link Copied!',
-    playDominion: 'Play Dominion',
+    playDominion: 'Dominion',
+    lobbySub: 'Two-player Base Set (2nd Edition)',
     newGame: 'New Game',
-    joinRoomTitle: 'Join a Room',
+    joinRoomTitle: 'Join Room',
     joinGameTitle: 'Join Dominion Game',
+    opponent: 'Opponent',
     players: 'Players',
     nPlayers: '{n} Players',
     you: 'You',
     playerN: 'Player {n}',
     inviteFriend: 'Invite a Friend',
+    rlBot: 'Self-Play AI (20M)',
+    tacticalBot: 'Tactical Bot',
     bot: 'Bot',
-    easyBot: 'Easy Bot',
+    easyBot: 'Easy Bot (Big Money)',
     mediumBot: 'Medium Bot',
     cardSet: 'Card Set',
     random10: 'Random 10 Cards',
@@ -2187,15 +2207,19 @@ const UI_TEXT = {
     copyInviteTip: 'クリックして招待リンクをコピー',
     soundTip: '通知音のオン/オフ',
     linkCopied: 'コピーしました！',
-    playDominion: 'ドミニオンを遊ぶ',
+    playDominion: 'ドミニオン',
+    lobbySub: '2人対戦・基本セット（第二版）',
     newGame: '新しいゲーム',
     joinRoomTitle: 'ルームに参加',
     joinGameTitle: 'ゲームに参加',
+    opponent: '対戦相手',
     players: '人数',
     nPlayers: '{n}人',
     you: 'あなた',
     playerN: 'プレイヤー {n}',
     inviteFriend: '友達を招待',
+    rlBot: '自己対戦AI (20M)',
+    tacticalBot: 'タクティカルボット',
     bot: 'ボット',
     easyBot: 'やさしいボット',
     mediumBot: 'ふつうボット',
@@ -2320,6 +2344,7 @@ function presetLabel(modeOrId, fallbackEn) {
 function displaySeatName(raw) {
   if (currentLang !== 'ja') return raw;
   const s = String(raw || '');
+  if (s === 'Self-Play AI (20M)') return '自己対戦AI (20M)';
   let m = s.match(/^Tactical Bot #(\d+)$/);
   if (m) return `ボット #${m[1]}`;
   m = s.match(/^BM \+ Action Bot #(\d+)$/);
@@ -2573,9 +2598,10 @@ let fgRecentOppRecap = [];
 
 // Lobby form state (preserved across re-renders)
 let lobbyState = {
+  mode: 'new', // 'new' | 'join'
   hostName: 'Player 1',
   numPlayers: 2,
-  seatSpecs: ['human', 'bot:tactical', 'bot:tactical', 'bot:tactical'],
+  seatSpecs: ['human', 'bot:tactical'],
   shuffleSeats: false,
   kingdomMode: 'first_game',
   customKingdom: ['Cellar','Chapel','Moat','Village','Smithy','Militia','Market','Witch','Laboratory','Artisan'],
@@ -2883,6 +2909,11 @@ function updateFgTopbar() {
   active.classList.remove('hidden');
   const codeEl = document.getElementById('fg-bar-code');
   if (codeEl) codeEl.textContent = fgSession.room_code;
+  const copyBtn = document.getElementById('fg-copy-link-btn');
+  if (copyBtn) {
+    const hasHumanOpp = (fgData.seats || []).some(s => s.seat !== fgData.your_seat && s.controller === 'human');
+    copyBtn.classList.toggle('hidden', !hasHumanOpp);
+  }
   const kpEl = document.getElementById('fg-kingdom-pill');
   if (kpEl) kpEl.textContent = presetLabel(fgData.kingdom_mode, fgData.kingdom_label);
 }
@@ -2977,9 +3008,10 @@ function applyTablePreset(kind) {
   renderFgLobby();
 }
 
-function setLobbyPlayerCount(n) {
+function setLobbyMode(mode) {
   syncLobbyInputsFromDom();
-  lobbyState.numPlayers = n;
+  lobbyState.mode = mode === 'join' ? 'join' : 'new';
+  fgLastError = '';
   renderFgLobby();
 }
 
@@ -3050,33 +3082,21 @@ function renderFgLobby() {
     return;
   }
 
-  const activeSeats = lobbyState.seatSpecs.slice(0, lobbyState.numPlayers);
-  const openHumans = activeSeats.slice(1).filter(s => s === 'human').length;
+  const oppSpec = lobbyState.seatSpecs[1] || (catalog && catalog.rl_available ? 'bot:rl' : 'bot:tactical');
+  const isFriendGame = oppSpec === 'human';
 
-  const seatRowsHtml = activeSeats.map((spec, idx) => {
-    if (idx === 0) {
-      return `
-        <div class="seat-row">
-          <span class="seat-row-lbl">${escapeHtml(t('you'))}</span>
-          <input id="fg-host-name" type="text" maxlength="24" placeholder="${escapeHtml(t('yourName'))}" value="${escapeHtml(lobbyState.hostName)}" />
-        </div>`;
-    }
-    const opts = [
-      { v: 'human', l: t('inviteFriend') },
-      { v: 'bot:tactical', l: t('bot') },
-      { v: 'bot:big_money', l: t('easyBot') }
-    ];
-    if (showMoreLobbyOpts || spec === 'bot:big_money_action') {
-      opts.splice(2, 0, { v: 'bot:big_money_action', l: t('mediumBot') });
-    }
-    return `
-      <div class="seat-row">
-        <span class="seat-row-lbl">${escapeHtml(t('playerN', { n: idx + 1 }))}</span>
-        <select onchange="setLobbySeatSpec(${idx}, this.value)">
-          ${opts.map(o => `<option value="${o.v}" ${spec === o.v ? 'selected' : ''}>${escapeHtml(o.l)}</option>`).join('')}
-        </select>
-      </div>`;
-  }).join('');
+  const oppOpts = [
+    { v: 'bot:tactical', l: t('tacticalBot') },
+    { v: 'bot:big_money', l: t('easyBot') },
+    { v: 'human', l: t('inviteFriend') }
+  ];
+  if (catalog && catalog.rl_available) {
+    oppOpts.unshift({ v: 'bot:rl', l: t('rlBot') });
+  }
+  if (showMoreLobbyOpts || oppSpec === 'bot:big_money_action') {
+    const bmIdx = oppOpts.findIndex(o => o.v === 'bot:big_money');
+    oppOpts.splice(bmIdx >= 0 ? bmIdx : oppOpts.length, 0, { v: 'bot:big_money_action', l: t('mediumBot') });
+  }
 
   const presets = catalog.presets.filter(p => showMoreLobbyOpts || p.id !== 'rl_pilot_k1');
   const kingdomOpts = [
@@ -3089,8 +3109,8 @@ function renderFgLobby() {
   if (lobbyState.kingdomMode === 'custom') {
     const kingdomCards = catalog.cards.filter(c => !['Copper','Silver','Gold','Estate','Duchy','Province','Curse'].includes(c.id));
     customHtml = `
-      <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted)">
-        <span>${escapeHtml(t('selectedCount'))} <b style="color:${lobbyState.customKingdom.length === 10 ? '#4ade80' : '#facc15'}">${lobbyState.customKingdom.length} / 10</b></span>
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted)">
+        <span>${escapeHtml(t('selectedCount'))} <b style="color:${lobbyState.customKingdom.length === 10 ? '#4ade80' : '#e3bc69'}">${lobbyState.customKingdom.length} / 10</b></span>
         <div style="display:flex;gap:6px">
           <button type="button" onclick="randomizeCustomKingdom()">${escapeHtml(t('randomBtn'))}</button>
           <button type="button" onclick="syncLobbyInputsFromDom();lobbyState.customKingdom=[];renderFgLobby()">${escapeHtml(t('clearBtn'))}</button>
@@ -3106,76 +3126,83 @@ function renderFgLobby() {
       </div>`;
   }
 
+  const nameFieldHtml = `
+    <div class="field-group">
+      <label for="fg-host-name">${escapeHtml(t('yourName'))}</label>
+      <input id="fg-host-name" type="text" maxlength="24" placeholder="${escapeHtml(t('enterName'))}" value="${escapeHtml(lobbyState.hostName)}" />
+    </div>`;
+
   const moreOptsHtml = showMoreLobbyOpts ? `
     <div class="more-opts-box">
+      ${isFriendGame ? '' : nameFieldHtml}
       <div class="field-row" style="align-items:center">
         <div class="field-group">
           <label for="fg-seed">${escapeHtml(t('gameSeed'))}</label>
           <input id="fg-seed" type="number" min="0" placeholder="${escapeHtml(t('seedPlaceholder'))}" value="${escapeHtml(lobbyState.seed)}" />
         </div>
-        <label style="display:flex;align-items:center;gap:6px;margin-top:14px;color:#cbd5e1;font-size:12px;cursor:pointer">
+        <label style="display:flex;align-items:center;gap:7px;margin-top:18px;color:var(--text);font-size:12.5px;cursor:pointer">
           <input id="fg-shuffle" type="checkbox" ${lobbyState.shuffleSeats ? 'checked' : ''} />
           ${escapeHtml(t('randomizeOrder'))}
         </label>
       </div>
     </div>` : '';
 
-  const createLabel = openHumans === 0 ? t('startGame') : t('createRoom');
+  const createLabel = isFriendGame ? t('createRoom') : t('startGame');
+
+  const cardBodyHtml = lobbyState.mode === 'join' ? `
+    <div class="field-group">
+      <label for="fg-join-code">${escapeHtml(t('roomCode'))}</label>
+      <input id="fg-join-code" class="code-input" type="text" maxlength="8" placeholder="ABC123" value="${escapeHtml(lobbyState.joinCode || '')}"
+             oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"
+             onkeydown="if(event.key==='Enter') joinFgRoom()" />
+    </div>
+    <div class="field-group">
+      <label for="fg-join-name">${escapeHtml(t('yourName'))}</label>
+      <input id="fg-join-name" type="text" maxlength="24" placeholder="${escapeHtml(t('playerN', { n: 2 }))}" value="${escapeHtml(lobbyState.joinName)}"
+             onkeydown="if(event.key==='Enter') joinFgRoom()" />
+    </div>
+    <button class="btn-gold lobby-primary-btn" onclick="joinFgRoom()">${escapeHtml(t('joinGame'))}</button>
+  ` : `
+    <div class="field-group">
+      <label for="fg-opponent">${escapeHtml(t('opponent'))}</label>
+      <select id="fg-opponent" onchange="setLobbySeatSpec(1, this.value)">
+        ${oppOpts.map(o => `<option value="${o.v}" ${oppSpec === o.v ? 'selected' : ''}>${escapeHtml(o.l)}</option>`).join('')}
+      </select>
+    </div>
+
+    ${isFriendGame ? nameFieldHtml : ''}
+
+    <div class="field-group">
+      <label for="fg-kingdom">${escapeHtml(t('cardSet'))}</label>
+      <select id="fg-kingdom" onchange="setLobbyKingdomMode(this.value)">${kingdomOpts}</select>
+    </div>
+    ${customHtml}
+
+    <div class="lobby-meta-row">
+      <button type="button" class="subtle-link-btn" style="padding-left:0" onclick="syncLobbyInputsFromDom();showMoreLobbyOpts=!showMoreLobbyOpts;renderFgLobby()">
+        ${escapeHtml(showMoreLobbyOpts ? t('hideOpts') : t('moreOpts'))}
+      </button>
+    </div>
+    ${moreOptsHtml}
+
+    <button class="btn-gold lobby-primary-btn" onclick="createFgRoom()">${escapeHtml(createLabel)}</button>
+  `;
 
   document.getElementById('tabletop-root').innerHTML = `
     <div class="lobby-wrap" style="justify-content:center">
       <div class="lobby-header">
         <h2>${escapeHtml(t('playDominion'))}</h2>
+        <p>${escapeHtml(t('lobbySub'))}</p>
       </div>
       ${errBanner}
-      <div class="lobby-grid" style="max-width:760px;grid-template-columns:minmax(310px,430px) minmax(240px,295px)">
-        <div class="lobby-card highlight">
-          <h3>${escapeHtml(t('newGame'))}</h3>
-
-          <div class="field-group">
-            <label>${escapeHtml(t('players'))}</label>
-            <div class="quick-chips">
-              ${[2,3,4].map(n => `<button type="button" class="chip-btn ${lobbyState.numPlayers === n ? 'active' : ''}" onclick="setLobbyPlayerCount(${n})">${escapeHtml(t('nPlayers', { n }))}</button>`).join('')}
-            </div>
-          </div>
-
-          <div class="seat-rows">${seatRowsHtml}</div>
-
-          <div class="field-group">
-            <label for="fg-kingdom">${escapeHtml(t('cardSet'))}</label>
-            <select id="fg-kingdom" onchange="setLobbyKingdomMode(this.value)">${kingdomOpts}</select>
-          </div>
-          ${customHtml}
-
-          <div style="display:flex;align-items:center;justify-content:space-between">
-            <button type="button" class="subtle-link-btn" onclick="syncLobbyInputsFromDom();showMoreLobbyOpts=!showMoreLobbyOpts;renderFgLobby()">
-              ${escapeHtml(showMoreLobbyOpts ? t('hideOpts') : t('moreOpts'))}
-            </button>
-          </div>
-          ${moreOptsHtml}
-
-          <button class="btn-gold" style="padding:10px 16px;font-size:13.5px" onclick="createFgRoom()">${escapeHtml(createLabel)}</button>
-        </div>
-
+      <div class="lobby-single">
         <div class="lobby-card">
-          <h3>${escapeHtml(t('joinRoomTitle'))}</h3>
-          <div class="field-group">
-            <label for="fg-join-code">${escapeHtml(t('roomCode'))}</label>
-            <input id="fg-join-code" class="code-input" type="text" maxlength="8" placeholder="ABC123" value="${escapeHtml(lobbyState.joinCode || '')}"
-                   oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"
-                   onkeydown="if(event.key==='Enter') joinFgRoom()" />
+          <div class="lobby-tabs" role="tablist">
+            <button type="button" role="tab" class="lobby-tab ${lobbyState.mode === 'new' ? 'active' : ''}" onclick="setLobbyMode('new')">${escapeHtml(t('newGame'))}</button>
+            <button type="button" role="tab" class="lobby-tab ${lobbyState.mode === 'join' ? 'active' : ''}" onclick="setLobbyMode('join')">${escapeHtml(t('joinRoomTitle'))}</button>
           </div>
-          <div class="field-group">
-            <label for="fg-join-name">${escapeHtml(t('yourName'))}</label>
-            <input id="fg-join-name" type="text" maxlength="24" placeholder="${escapeHtml(t('playerN', { n: 2 }))}" value="${escapeHtml(lobbyState.joinName)}"
-                   onkeydown="if(event.key==='Enter') joinFgRoom()" />
-          </div>
-          <button class="btn-blue" style="padding:10px 16px;font-size:13.5px" onclick="joinFgRoom()">${escapeHtml(t('join'))}</button>
+          ${cardBodyHtml}
         </div>
-      </div>
-
-      <div class="lobby-footer">
-        <button type="button" class="subtle-link-btn" onclick="openRlTools('replay')">${escapeHtml(t('rlToolsLink'))}</button>
       </div>
     </div>`;
 }
@@ -4188,10 +4215,11 @@ async function joinFgRoom() {
 async function fillOpenWithBots() {
   if (!fgSession) return;
   try {
+    const fillBot = (fgData && fgData.num_players === 2 && catalog && catalog.rl_available) ? 'rl' : 'tactical';
     const res = await fetch('/api/rooms/fill_bots', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room_code: fgSession.room_code, token: fgSession.token, bot: 'tactical' })
+      body: JSON.stringify({ room_code: fgSession.room_code, token: fgSession.token, bot: fillBot })
     });
     const data = await res.json();
     if (!res.ok || data.error) { alert(data.error || 'Could not fill seats.'); return; }
@@ -4859,6 +4887,9 @@ async function initApp() {
     const res = await fetch('/api/catalog');
     catalog = await res.json();
     cardById = Object.fromEntries(catalog.cards.map(c => [c.id, c]));
+    if (catalog.rl_available && lobbyState.numPlayers === 2 && lobbyState.seatSpecs[1] === 'bot:tactical') {
+      lobbyState.seatSpecs[1] = 'bot:rl';
+    }
   } catch (err) {
     document.getElementById('tabletop-root').innerHTML = `
       <div class="empty-state" style="grid-column:1/-1">

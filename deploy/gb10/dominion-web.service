@@ -1,0 +1,54 @@
+[Unit]
+Description=Dominion 2-player web server with 20M Self-Play AI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dominion-web
+Group=dominion-web
+WorkingDirectory=/opt/dominion-rl
+ExecStart=/opt/dominion-rl/dominion serve --addr 127.0.0.1:7878 --rl-weights /opt/dominion-rl/rl_bot_20m.bin --public
+Restart=on-failure
+RestartSec=5
+
+# Resource caps (pure-Rust CPU inference uses ~20 MB RAM and 0 GPU)
+MemoryMax=256M
+MemorySwapMax=0
+CPUQuota=200%
+TasksMax=64
+LimitNOFILE=256
+LimitCORE=0
+
+# Network isolation: loopback only (127.0.0.1:7878)
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+
+# Filesystem and kernel hardening (mirrors journal-web-funnel)
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RemoveIPC=yes
+UMask=0027
+InaccessiblePaths=-/opt/journal-suggester -/var/lib/journal-funnel -/run/journal-funnel -/run/journal-web-funnel -/run/journal-model -/run/journal-metadata -/var/lib/tailscale -/run/tailscale -/run/docker.sock -/run/containerd -/run/dbus -/run/systemd/private
+
+[Install]
+WantedBy=multi-user.target

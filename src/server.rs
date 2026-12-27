@@ -2,8 +2,9 @@ use std::collections::hash_map::RandomState;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::hash::{BuildHasher, Hasher};
+use std::io::Read;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rand_chacha::rand_core::{RngCore, SeedableRng};
@@ -21,10 +22,13 @@ use crate::fullgame::state::{
 use crate::replay::{
     card_metadata_for_board, describe_action, record_bot_game_replay, snapshot_frame, ReplayFrame,
 };
+use crate::rl_model::RlModel;
 use crate::state::{GameState, DEFAULT_MAX_TURNS_PER_PLAYER};
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const ABOUT_HTML: &str = include_str!("../web/about.html");
+const DEFAULT_RL_WEIGHTS_PATH: &str = "runs/gb10_base2e_3m_20m_seed2/rl_bot_20m.bin";
+const MAX_REQUEST_BODY_BYTES: u64 = 64 * 1024;
 const ROOM_CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ONLINE_TIMEOUT: Duration = Duration::from_secs(6);
 const STALE_ROOM_TTL: Duration = Duration::from_secs(12 * 60 * 60);
@@ -154,7 +158,7 @@ impl FullGameRoom {
         self.seats.iter().position(|s| s.matches_token(token))
     }
 
-    fn advance_bots(&mut self) {
+    fn advance_bots(&mut self, rl_model: Option<&RlModel>) {
         if !self.is_ready() {
             return;
         }
@@ -164,7 +168,7 @@ impl FullGameRoom {
             let Some(bot_kind) = self.seats[seat].bot_kind() else {
                 break;
             };
-            let cmd = bot_kind.choose_command(&self.state);
+            let cmd = bot_kind.choose_command_with_rl(&self.state, rl_model);
             self.state
                 .submit(seat, cmd)
                 .expect("Fullgame bot must choose a legal command");
@@ -322,10 +326,11 @@ impl FullGameRoom {
 struct RoomStore {
     rooms: HashMap<String, FullGameRoom>,
     rng: ChaCha8Rng,
+    rl_model: Option<Arc<RlModel>>,
 }
 
 impl RoomStore {
-    fn new() -> Self {
+    fn new(rl_model: Option<Arc<RlModel>>) -> Self {
         let mut seed = [0u8; 32];
         let now_nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -342,6 +347,7 @@ impl RoomStore {
         Self {
             rooms: HashMap::new(),
             rng: ChaCha8Rng::from_seed(seed),
+            rl_model,
         }
     }
 
@@ -418,8 +424,8 @@ impl RoomStore {
 
     fn create_room(&mut self, req: RoomCreateReq) -> Result<RoomAuthResp, (u16, String)> {
         self.evict_stale_if_needed();
-        if !(2..=4).contains(&req.seats.len()) {
-            return Err((400, "Player count must be between 2 and 4.".to_string()));
+        if req.seats.len() != 2 {
+            return Err((400, "Only 2-player games are supported.".to_string()));
         }
 
         let seed = req
@@ -452,7 +458,25 @@ impl RoomStore {
             } else if let Some(bot_str) = lower.strip_prefix("bot:") {
                 let kind = FullBotKind::from_str(bot_str)
                     .ok_or_else(|| (400, format!("Unknown bot type '{}'.", bot_str)))?;
-                let bname = format!("{} #{}", kind.display_name(), bot_num);
+                if kind == FullBotKind::Neural20M {
+                    if self.rl_model.is_none() {
+                        return Err((
+                            400,
+                            "Self-Play AI weights are not loaded on this server.".to_string(),
+                        ));
+                    }
+                    if req.seats.len() != 2 {
+                        return Err((
+                            400,
+                            "Self-Play AI (20M) is only available in 2-player rooms.".to_string(),
+                        ));
+                    }
+                }
+                let bname = if kind == FullBotKind::Neural20M {
+                    kind.display_name().to_string()
+                } else {
+                    format!("{} #{}", kind.display_name(), bot_num)
+                };
                 bot_num += 1;
                 seats.push(RoomSeatKind::Bot { name: bname, kind });
             } else {
@@ -498,7 +522,7 @@ impl RoomStore {
         };
 
         // If solo vs bots (all seats already filled), immediately advance any Bot turns before the host!
-        room.advance_bots();
+        room.advance_bots(self.rl_model.as_deref());
 
         let resp_state = room.build_state_resp(host_seat);
         self.rooms.insert(code.clone(), room);
@@ -537,7 +561,7 @@ impl RoomStore {
             token: token.clone(),
             last_seen: now,
         };
-        room.advance_bots();
+        room.advance_bots(self.rl_model.as_deref());
         room.version += 1;
         room.updated_at = now;
 
@@ -552,6 +576,7 @@ impl RoomStore {
     fn fill_open_with_bots(&mut self, req: RoomFillBotsReq) -> Result<RoomStateResp, (u16, String)> {
         let code = req.room_code.trim().to_uppercase();
         let kind = FullBotKind::from_str(&req.bot).unwrap_or(FullBotKind::Tactical);
+        let rl_loaded = self.rl_model.is_some();
         let room = self
             .rooms
             .get_mut(&code)
@@ -562,6 +587,20 @@ impl RoomStore {
         if !room.seats[viewer_seat].matches_token(&room.host_token) {
             return Err((403, "Only the room host can fill open seats with bots.".to_string()));
         }
+        if kind == FullBotKind::Neural20M {
+            if !rl_loaded {
+                return Err((
+                    400,
+                    "Self-Play AI weights are not loaded on this server.".to_string(),
+                ));
+            }
+            if room.seats.len() != 2 {
+                return Err((
+                    400,
+                    "Self-Play AI (20M) is only available in 2-player rooms.".to_string(),
+                ));
+            }
+        }
 
         let mut bot_num = room
             .seats
@@ -571,14 +610,16 @@ impl RoomStore {
             + 1;
         for s in &mut room.seats {
             if matches!(s, RoomSeatKind::OpenHuman) {
-                *s = RoomSeatKind::Bot {
-                    name: format!("{} #{}", kind.display_name(), bot_num),
-                    kind,
+                let bname = if kind == FullBotKind::Neural20M {
+                    kind.display_name().to_string()
+                } else {
+                    format!("{} #{}", kind.display_name(), bot_num)
                 };
+                *s = RoomSeatKind::Bot { name: bname, kind };
                 bot_num += 1;
             }
         }
-        room.advance_bots();
+        room.advance_bots(self.rl_model.as_deref());
         room.version += 1;
         room.updated_at = Instant::now();
         Ok(room.build_state_resp(viewer_seat))
@@ -641,7 +682,7 @@ impl RoomStore {
         room.state
             .submit(viewer_seat, req.command)
             .map_err(|e| (400, e))?;
-        room.advance_bots();
+        room.advance_bots(self.rl_model.as_deref());
         room.version += 1;
         room.updated_at = now;
         Ok(room.build_state_resp(viewer_seat))
@@ -691,7 +732,7 @@ impl RoomStore {
             let n = room.seats.len();
             room.state = FullGameState::new(n, next_kingdom, new_seed).map_err(|e| (500, e))?;
             room.rematch_votes = vec![false; n];
-            room.advance_bots();
+            room.advance_bots(self.rl_model.as_deref());
         }
         room.version += 1;
         room.updated_at = now;
@@ -710,6 +751,8 @@ struct CatalogResp {
     cards: Vec<&'static CardDef>,
     presets: &'static [KingdomPreset],
     bots: Vec<BotCatalogEntry>,
+    rl_available: bool,
+    public_mode: bool,
 }
 
 #[derive(Deserialize)]
@@ -887,18 +930,81 @@ fn build_interactive_resp(sess: &InteractiveSession) -> InteractiveStateResp {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct ServerOptions {
+    pub addr: String,
+    pub replay_dir: PathBuf,
+    pub rl_weights: Option<PathBuf>,
+    pub public_mode: bool,
+}
+
+fn read_body_limited(request: &mut tiny_http::Request) -> Result<String, (u16, String)> {
+    let mut buf = Vec::new();
+    request
+        .as_reader()
+        .take(MAX_REQUEST_BODY_BYTES + 1)
+        .read_to_end(&mut buf)
+        .map_err(|e| (400, format!("Failed to read request body: {}", e)))?;
+    if (buf.len() as u64) > MAX_REQUEST_BODY_BYTES {
+        return Err((413, "Request body too large.".to_string()));
+    }
+    String::from_utf8(buf).map_err(|_| (400, "Request body must be valid UTF-8.".to_string()))
+}
+
+fn load_optional_rl_model(explicit: Option<PathBuf>) -> Result<Option<Arc<RlModel>>, String> {
+    if let Some(path) = explicit {
+        let model = RlModel::load(&path)?;
+        println!(
+            "Loaded Self-Play AI weights from {} (d={}, L={}, H={})",
+            path.display(),
+            model.cfg.d_model,
+            model.cfg.n_layers,
+            model.cfg.n_heads
+        );
+        return Ok(Some(Arc::new(model)));
+    }
+    let default_path = PathBuf::from(DEFAULT_RL_WEIGHTS_PATH);
+    if default_path.exists() {
+        let model = RlModel::load(&default_path)?;
+        println!(
+            "Auto-loaded Self-Play AI weights from {} (d={}, L={}, H={})",
+            default_path.display(),
+            model.cfg.d_model,
+            model.cfg.n_layers,
+            model.cfg.n_heads
+        );
+        return Ok(Some(Arc::new(model)));
+    }
+    Ok(None)
+}
+
 pub fn run_server(addr: &str, replay_dir: PathBuf) -> Result<(), String> {
-    let server = Server::http(addr).map_err(|e| format!("Failed to bind {}: {}", addr, e))?;
+    run_server_with_options(ServerOptions {
+        addr: addr.to_string(),
+        replay_dir,
+        rl_weights: None,
+        public_mode: false,
+    })
+}
+
+pub fn run_server_with_options(opts: ServerOptions) -> Result<(), String> {
+    let rl_model = load_optional_rl_model(opts.rl_weights)?;
+    let rl_available = rl_model.is_some();
+    let public_mode = opts.public_mode;
+    let replay_dir = opts.replay_dir;
+    let addr = opts.addr;
+
+    let server = Server::http(&addr).map_err(|e| format!("Failed to bind {}: {}", addr, e))?;
     println!("Dominion GUI server listening on http://{}", addr);
     println!("Open http://{} in your browser (Ctrl+C to stop).", addr);
-    if addr.starts_with("127.0.0.1:") || addr.starts_with("localhost:") {
-        println!(
-            "Tip: For multi-device LAN games, run with --addr 0.0.0.0:7878"
-        );
+    if public_mode {
+        println!("Public mode enabled: legacy dev/replay endpoints disabled.");
+    } else if addr.starts_with("127.0.0.1:") || addr.starts_with("localhost:") {
+        println!("Tip: For multi-device LAN games, run with --addr 0.0.0.0:7878");
     }
 
     let session_lock: Mutex<Option<InteractiveSession>> = Mutex::new(None);
-    let rooms_lock: Mutex<RoomStore> = Mutex::new(RoomStore::new());
+    let rooms_lock: Mutex<RoomStore> = Mutex::new(RoomStore::new(rl_model));
 
     for mut request in server.incoming_requests() {
         let url = request.url().to_string();
@@ -921,31 +1027,44 @@ pub fn run_server(addr: &str, replay_dir: PathBuf) -> Result<(), String> {
         // ---- General Base 2E Card Catalog & N-Player Room API ----
 
         if method == Method::Get && path == "/api/catalog" {
+            let mut bots = Vec::with_capacity(4);
+            if rl_available {
+                bots.push(BotCatalogEntry {
+                    id: FullBotKind::Neural20M.id_str(),
+                    name: FullBotKind::Neural20M.display_name(),
+                });
+            }
+            bots.push(BotCatalogEntry {
+                id: FullBotKind::Tactical.id_str(),
+                name: FullBotKind::Tactical.display_name(),
+            });
+            bots.push(BotCatalogEntry {
+                id: FullBotKind::BigMoneyAction.id_str(),
+                name: FullBotKind::BigMoneyAction.display_name(),
+            });
+            bots.push(BotCatalogEntry {
+                id: FullBotKind::BigMoney.id_str(),
+                name: FullBotKind::BigMoney.display_name(),
+            });
             let catalog = CatalogResp {
                 cards: all_card_defs(),
                 presets: KINGDOM_PRESETS,
-                bots: vec![
-                    BotCatalogEntry {
-                        id: FullBotKind::Tactical.id_str(),
-                        name: FullBotKind::Tactical.display_name(),
-                    },
-                    BotCatalogEntry {
-                        id: FullBotKind::BigMoneyAction.id_str(),
-                        name: FullBotKind::BigMoneyAction.display_name(),
-                    },
-                    BotCatalogEntry {
-                        id: FullBotKind::BigMoney.id_str(),
-                        name: FullBotKind::BigMoney.display_name(),
-                    },
-                ],
+                bots,
+                rl_available,
+                public_mode,
             };
             let _ = request.respond(json_response(serde_json::to_string(&catalog).unwrap(), 200));
             continue;
         }
 
         if method == Method::Post && path == "/api/rooms/create" {
-            let mut raw = String::new();
-            let _ = request.as_reader().read_to_string(&mut raw);
+            let raw = match read_body_limited(&mut request) {
+                Ok(s) => s,
+                Err((status, msg)) => {
+                    let _ = request.respond(json_error(status, msg));
+                    continue;
+                }
+            };
             let req: RoomCreateReq = match serde_json::from_str(&raw) {
                 Ok(r) => r,
                 Err(e) => {
@@ -967,8 +1086,13 @@ pub fn run_server(addr: &str, replay_dir: PathBuf) -> Result<(), String> {
         }
 
         if method == Method::Post && path == "/api/rooms/join" {
-            let mut raw = String::new();
-            let _ = request.as_reader().read_to_string(&mut raw);
+            let raw = match read_body_limited(&mut request) {
+                Ok(s) => s,
+                Err((status, msg)) => {
+                    let _ = request.respond(json_error(status, msg));
+                    continue;
+                }
+            };
             let req: RoomJoinReq = match serde_json::from_str(&raw) {
                 Ok(r) => r,
                 Err(e) => {
@@ -990,8 +1114,13 @@ pub fn run_server(addr: &str, replay_dir: PathBuf) -> Result<(), String> {
         }
 
         if method == Method::Post && path == "/api/rooms/fill_bots" {
-            let mut raw = String::new();
-            let _ = request.as_reader().read_to_string(&mut raw);
+            let raw = match read_body_limited(&mut request) {
+                Ok(s) => s,
+                Err((status, msg)) => {
+                    let _ = request.respond(json_error(status, msg));
+                    continue;
+                }
+            };
             let req: RoomFillBotsReq = match serde_json::from_str(&raw) {
                 Ok(r) => r,
                 Err(e) => {
@@ -1013,8 +1142,13 @@ pub fn run_server(addr: &str, replay_dir: PathBuf) -> Result<(), String> {
         }
 
         if method == Method::Post && path == "/api/rooms/state" {
-            let mut raw = String::new();
-            let _ = request.as_reader().read_to_string(&mut raw);
+            let raw = match read_body_limited(&mut request) {
+                Ok(s) => s,
+                Err((status, msg)) => {
+                    let _ = request.respond(json_error(status, msg));
+                    continue;
+                }
+            };
             let req: RoomPollReq = match serde_json::from_str(&raw) {
                 Ok(r) => r,
                 Err(e) => {
@@ -1036,8 +1170,13 @@ pub fn run_server(addr: &str, replay_dir: PathBuf) -> Result<(), String> {
         }
 
         if method == Method::Post && path == "/api/rooms/command" {
-            let mut raw = String::new();
-            let _ = request.as_reader().read_to_string(&mut raw);
+            let raw = match read_body_limited(&mut request) {
+                Ok(s) => s,
+                Err((status, msg)) => {
+                    let _ = request.respond(json_error(status, msg));
+                    continue;
+                }
+            };
             let req: RoomCommandReq = match serde_json::from_str(&raw) {
                 Ok(r) => r,
                 Err(e) => {
@@ -1059,8 +1198,13 @@ pub fn run_server(addr: &str, replay_dir: PathBuf) -> Result<(), String> {
         }
 
         if method == Method::Post && path == "/api/rooms/rematch" {
-            let mut raw = String::new();
-            let _ = request.as_reader().read_to_string(&mut raw);
+            let raw = match read_body_limited(&mut request) {
+                Ok(s) => s,
+                Err((status, msg)) => {
+                    let _ = request.respond(json_error(status, msg));
+                    continue;
+                }
+            };
             let req: RoomAuthReq = match serde_json::from_str(&raw) {
                 Ok(r) => r,
                 Err(e) => {
@@ -1081,7 +1225,11 @@ pub fn run_server(addr: &str, replay_dir: PathBuf) -> Result<(), String> {
             continue;
         }
 
-        // ---- Existing RL Replay & 17-Card Calibration Endpoints ----
+        // ---- Existing RL Replay & 17-Card Calibration Endpoints (disabled in --public mode) ----
+        if public_mode {
+            let _ = request.respond(Response::from_string("Not found").with_status_code(404));
+            continue;
+        }
 
         if method == Method::Get && path == "/api/replays" {
             let mut files: Vec<String> = Vec::new();
@@ -1223,17 +1371,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn room_3p_mixed_humans_and_bot_lifecycle_and_redaction() {
-        let mut store = RoomStore::new();
-        // 3-player room: Human (Alice), Human (open), Bot (Tactical)
+    fn room_2p_humans_lifecycle_and_redaction() {
+        let mut store = RoomStore::new(None);
+        // 2-player room: Human (Alice), Human (open)
         let created = store
             .create_room(RoomCreateReq {
                 host_name: "Alice".to_string(),
-                seats: vec![
-                    "human".to_string(),
-                    "human".to_string(),
-                    "bot:tactical".to_string(),
-                ],
+                seats: vec!["human".to_string(), "human".to_string()],
                 shuffle_seats: false,
                 kingdom_mode: "first_game".to_string(),
                 custom_kingdom: None,
@@ -1241,15 +1385,13 @@ mod tests {
             })
             .expect("create room");
 
-        assert_eq!(created.state.num_players, 3);
+        assert_eq!(created.state.num_players, 2);
         assert!(!created.state.ready);
         assert_eq!(created.state.your_seat, 0);
         assert!(created.state.prompt.is_none()); // not started until Bob joins
-        // Opponent hands redacted
+        // Opponent hand redacted
         assert!(created.state.players[1].hand.is_empty());
         assert_eq!(created.state.players[1].hand_count, 5);
-        assert!(created.state.players[2].hand.is_empty());
-        assert_eq!(created.state.players[2].hand_count, 5);
 
         // Bob joins open seat 1 -> room becomes ready!
         let joined = store
@@ -1306,7 +1448,7 @@ mod tests {
             .unwrap();
         assert_eq!(after_end.active_seat, 1);
 
-        // Bob ends buys -> Bot (seat 2) auto-plays its full turn and control returns to Alice (seat 0)!
+        // Bob ends buys -> Turn 2 returns to Alice (seat 0)
         let after_bob = store
             .submit_command(RoomCommandReq {
                 room_code: created.room_code.clone(),
@@ -1316,30 +1458,25 @@ mod tests {
             .unwrap();
         assert_eq!(after_bob.active_seat, 0);
         assert_eq!(after_bob.turn_number, 2);
-        assert_eq!(after_bob.players[2].turns_taken, 1);
+        assert_eq!(after_bob.players[1].turns_taken, 1);
     }
 
     #[test]
-    fn solo_vs_3_bots_starts_immediately_and_rematch_rotates_seats() {
-        let mut store = RoomStore::new();
+    fn solo_vs_bot_starts_immediately_and_rematch_swaps_seats() {
+        let mut store = RoomStore::new(None);
         let created = store
             .create_room(RoomCreateReq {
                 host_name: "Solo".to_string(),
-                seats: vec![
-                    "human".to_string(),
-                    "bot:tactical".to_string(),
-                    "bot:big_money_action".to_string(),
-                    "bot:big_money".to_string(),
-                ],
+                seats: vec!["human".to_string(), "bot:tactical".to_string()],
                 shuffle_seats: false,
                 kingdom_mode: "random".to_string(),
                 custom_kingdom: None,
                 seed: Some(123),
             })
-            .expect("solo 4P vs bots starts immediately");
+            .expect("solo 2P vs bot starts immediately");
 
         assert!(created.state.ready);
-        assert_eq!(created.state.num_players, 4);
+        assert_eq!(created.state.num_players, 2);
         assert_eq!(created.state.your_seat, 0);
         assert!(created.state.prompt.is_some());
 
@@ -1365,7 +1502,7 @@ mod tests {
                 .unwrap();
         }
 
-        // Single human clicking Rematch immediately starts rematch (bots auto-accept) and rotates seats!
+        // Single human clicking Rematch immediately starts rematch (bot auto-accepts) and swaps seats!
         let rem = store
             .request_rematch(RoomAuthReq {
                 room_code: created.room_code.clone(),
@@ -1373,11 +1510,79 @@ mod tests {
             })
             .expect("rematch succeeds");
         assert!(rem.outcome.is_none());
-        // Seat 0 rotated left by 1 -> Solo is now seat 3, and bots 0, 1, 2 already played Turn 1!
-        assert_eq!(rem.your_seat, 3);
-        assert_eq!(rem.active_seat, 3);
+        // Seat 0 rotated left by 1 -> Solo is now seat 1, and bot (seat 0) already played Turn 1!
+        assert_eq!(rem.your_seat, 1);
+        assert_eq!(rem.active_seat, 1);
         assert_eq!(rem.players[0].turns_taken, 1);
-        assert_eq!(rem.players[1].turns_taken, 1);
-        assert_eq!(rem.players[2].turns_taken, 1);
+    }
+
+    #[test]
+    fn rl_bot_enforces_2p_only_and_weights_loaded() {
+        // Without weights loaded, bot:rl is rejected even in 2p
+        let mut store_no_weights = RoomStore::new(None);
+        let err = store_no_weights
+            .create_room(RoomCreateReq {
+                host_name: "Alice".to_string(),
+                seats: vec!["human".to_string(), "bot:rl".to_string()],
+                shuffle_seats: false,
+                kingdom_mode: "first_game".to_string(),
+                custom_kingdom: None,
+                seed: Some(1),
+            })
+            .err()
+            .expect("must reject bot:rl without weights");
+        assert_eq!(err.0, 400);
+
+        // If 20M weights exist locally, verify 3p rejection AND full 2p turn advancement!
+        let path = std::path::Path::new(DEFAULT_RL_WEIGHTS_PATH);
+        if !path.exists() {
+            return;
+        }
+        let model = Arc::new(RlModel::load(path).expect("load 20M weights"));
+        let mut store = RoomStore::new(Some(model));
+
+        // 3-player room with bot:rl must be rejected
+        let err3 = store
+            .create_room(RoomCreateReq {
+                host_name: "Alice".to_string(),
+                seats: vec![
+                    "human".to_string(),
+                    "bot:rl".to_string(),
+                    "bot:tactical".to_string(),
+                ],
+                shuffle_seats: false,
+                kingdom_mode: "first_game".to_string(),
+                custom_kingdom: None,
+                seed: Some(2),
+            })
+            .err()
+            .expect("must reject bot:rl in 3-player room");
+        assert_eq!(err3.0, 400);
+
+        // 2-player room with bot:rl succeeds and bot plays Turn 1 legally after human ends turn!
+        let created = store
+            .create_room(RoomCreateReq {
+                host_name: "Alice".to_string(),
+                seats: vec!["human".to_string(), "bot:rl".to_string()],
+                shuffle_seats: false,
+                kingdom_mode: "first_game".to_string(),
+                custom_kingdom: None,
+                seed: Some(7),
+            })
+            .expect("2p room with bot:rl must succeed");
+        assert!(created.state.ready);
+        assert_eq!(created.state.seat_names[1], "Self-Play AI (20M)");
+        assert_eq!(created.state.active_seat, 0);
+
+        let after_turn = store
+            .submit_command(RoomCommandReq {
+                room_code: created.room_code.clone(),
+                token: created.token.clone(),
+                command: PlayerCommand::EndBuys,
+            })
+            .expect("human EndBuys succeeds and triggers RL bot turn");
+        assert_eq!(after_turn.active_seat, 0);
+        assert_eq!(after_turn.turn_number, 2);
+        assert_eq!(after_turn.players[1].turns_taken, 1);
     }
 }

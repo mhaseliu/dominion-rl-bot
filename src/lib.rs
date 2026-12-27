@@ -5,5 +5,6 @@ pub mod eval;
 pub mod fullgame;
 pub mod obs;
 pub mod replay;
+pub mod rl_model;
 pub mod server;
 pub mod state;

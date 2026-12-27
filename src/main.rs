@@ -7,7 +7,7 @@ use dominion::bots::BotKind;
 use dominion::card::{board_from_name, KINGDOM_1_BOARD};
 use dominion::eval::{generate_saved_midgame_suite, run_paired_match_on_board, MatchSummary};
 use dominion::replay::record_bot_game_replay_on_board;
-use dominion::server::run_server;
+use dominion::server::{run_server_with_options, ServerOptions};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -51,7 +51,7 @@ fn print_usage() {
     eprintln!("  dominion calibrate [--kingdom kingdom1|kingdom2] [--pairs N] [--seed S] [--out PATH]");
     eprintln!("  dominion gen-midgames [--count N] [--seed S] [--out PATH]");
     eprintln!("  dominion dump-replay [--kingdom kingdom1|kingdom2] --seat0 BOT --seat1 BOT [--seed S] --out PATH");
-    eprintln!("  dominion serve [--addr 127.0.0.1:7878] [--replays-dir replays]");
+    eprintln!("  dominion serve [--addr 127.0.0.1:7878] [--replays-dir replays] [--rl-weights PATH] [--public]");
     eprintln!("Bots: big_money | big_money_smithy | engine | gardens_rush");
 }
 
@@ -259,6 +259,8 @@ fn main() {
         "serve" => {
             let mut addr = "127.0.0.1:7878".to_string();
             let mut replays_dir = PathBuf::from("replays");
+            let mut rl_weights: Option<PathBuf> = None;
+            let mut public_mode = false;
 
             let mut i = 2;
             while i < args.len() {
@@ -271,6 +273,14 @@ fn main() {
                         replays_dir = PathBuf::from(&args[i + 1]);
                         i += 2;
                     }
+                    "--rl-weights" => {
+                        rl_weights = Some(PathBuf::from(&args[i + 1]));
+                        i += 2;
+                    }
+                    "--public" => {
+                        public_mode = true;
+                        i += 1;
+                    }
                     _ => {
                         eprintln!("Unknown arg: {}", args[i]);
                         std::process::exit(1);
@@ -278,7 +288,13 @@ fn main() {
                 }
             }
 
-            if let Err(e) = run_server(&addr, replays_dir) {
+            let opts = ServerOptions {
+                addr,
+                replay_dir: replays_dir,
+                rl_weights,
+                public_mode,
+            };
+            if let Err(e) = run_server_with_options(opts) {
                 eprintln!("{}", e);
                 std::process::exit(1);
             }

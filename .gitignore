@@ -23,9 +23,10 @@ __pycache__/
 benchmarks/provincial/.build/
 benchmarks/provincial/provincial_cli
 
-# Training outputs, checkpoints, and regenerable replays
+# Training outputs, checkpoints, exported weights, and regenerable replays
 *.pt
 *.pth
+*.bin
 checkpoints/
 replays/
 

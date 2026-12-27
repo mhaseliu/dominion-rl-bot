@@ -1,13 +1,16 @@
 use serde::{Deserialize, Serialize};
 
 use crate::fullgame::cards::CardId;
+use crate::fullgame::rl_bot::choose_rl_command;
 use crate::fullgame::state::{DecisionPrompt, FullGameState, PendingStep, PlayerCommand};
+use crate::rl_model::RlModel;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FullBotKind {
     BigMoney,
     BigMoneyAction,
     Tactical,
+    Neural20M,
 }
 
 impl FullBotKind {
@@ -16,6 +19,7 @@ impl FullBotKind {
             "big_money" | "bm" => Some(Self::BigMoney),
             "big_money_action" | "bma" | "big_money_smithy" => Some(Self::BigMoneyAction),
             "tactical" | "engine" | "smart" => Some(Self::Tactical),
+            "rl" | "rl_20m" | "neural" | "self_play" => Some(Self::Neural20M),
             _ => None,
         }
     }
@@ -25,6 +29,7 @@ impl FullBotKind {
             Self::BigMoney => "big_money",
             Self::BigMoneyAction => "big_money_action",
             Self::Tactical => "tactical",
+            Self::Neural20M => "rl",
         }
     }
 
@@ -33,7 +38,25 @@ impl FullBotKind {
             Self::BigMoney => "Big Money Bot",
             Self::BigMoneyAction => "BM + Action Bot",
             Self::Tactical => "Tactical Bot",
+            Self::Neural20M => "Self-Play AI (20M)",
         }
+    }
+
+    /// Always returns a legal `PlayerCommand`, using `rl_model` when `self == FullBotKind::Neural20M`.
+    pub fn choose_command_with_rl(
+        self,
+        state: &FullGameState,
+        rl_model: Option<&RlModel>,
+    ) -> PlayerCommand {
+        if self == Self::Neural20M {
+            if let Some(model) = rl_model {
+                if let Ok(cmd) = choose_rl_command(state, model) {
+                    return cmd;
+                }
+            }
+            return Self::Tactical.choose_command(state);
+        }
+        self.choose_command(state)
     }
 
     /// Always returns a legal `PlayerCommand` for `state.active_seat` across any kingdom & prompt.
