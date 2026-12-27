@@ -5,8 +5,14 @@ set -euo pipefail
 # Does not touch journal-suggester or the host's main tailscaled instance.
 
 if [[ "${EUID}" -ne 0 ]]; then
-  echo "Run with sudo: sudo $0 [REPO_DIR]" >&2
+  echo "Run with sudo: sudo $0 [--reset-funnel] [REPO_DIR]" >&2
   exit 1
+fi
+
+RESET_FUNNEL=0
+if [[ "${1:-}" == "--reset-funnel" ]]; then
+  RESET_FUNNEL=1
+  shift
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -76,9 +82,27 @@ ts_funnel() {
   sudo -u dominion-funnel /usr/bin/tailscale --socket="${FUNNEL_SOCK}" "$@"
 }
 
+if [[ "${RESET_FUNNEL}" -eq 1 ]]; then
+  echo "==> Resetting dedicated dominion-funnel Tailscale state..."
+  ts_funnel logout >/dev/null 2>&1 || true
+  systemctl stop dominion-funnel.service
+  rm -rf /var/lib/dominion-funnel/*
+  systemctl start dominion-funnel.service
+  for _ in $(seq 1 30); do
+    if [[ -S "${FUNNEL_SOCK}" ]]; then
+      break
+    fi
+    sleep 0.2
+  done
+  if [[ ! -S "${FUNNEL_SOCK}" ]]; then
+    echo "ERROR: ${FUNNEL_SOCK} did not reappear after reset." >&2
+    exit 1
+  fi
+fi
+
 if ! ts_funnel status >/dev/null 2>&1; then
   echo "==> Enrolling dedicated Tailscale Funnel node '${FUNNEL_HOSTNAME}' (open the URL below to approve)..."
-  ts_funnel up --hostname="${FUNNEL_HOSTNAME}"
+  ts_funnel up --hostname="${FUNNEL_HOSTNAME}" --force-reauth
 fi
 
 echo "==> Configuring Tailscale Funnel -> http://127.0.0.1:7878 ..."
